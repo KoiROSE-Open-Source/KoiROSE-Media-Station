@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import 'bilibili_api.dart';
 
 /// 哔哩哔哩扫码轮询状态常量。
@@ -189,7 +190,7 @@ class BilibiliAuthStore extends ChangeNotifier {
       if (_buvid4.isEmpty && b4.isNotEmpty) _buvid4 = b4;
     }
 
-    _syncSettingsDescription();
+    syncSettingsDescription();
   }
 
   /// 当前哔哩哔哩请求应携带的 Cookie 头（已登录含 4 项登录凭据 + buvid；未登录仅 buvid）。
@@ -245,20 +246,25 @@ class BilibiliAuthStore extends ChangeNotifier {
       timeout: const Duration(seconds: 10),
     );
     if (res.status < 200 || res.status >= 300) {
-      throw BilibiliApiException('获取登录二维码失败（HTTP ${res.status}）');
+      throw BilibiliApiException(
+        MediaStationL10n.trf(
+          '获取登录二维码失败（HTTP {status}）',
+          <String, String>{'status': '${res.status}'},
+        ),
+      );
     }
     final decoded = jsonDecode(res.text);
     if (decoded is! Map) {
-      throw const BilibiliApiException('获取登录二维码失败');
+      throw BilibiliApiException(MediaStationL10n.t('获取登录二维码失败'));
     }
     final data = decoded['data'];
     if (data is! Map) {
-      throw const BilibiliApiException('获取登录二维码失败');
+      throw BilibiliApiException(MediaStationL10n.t('获取登录二维码失败'));
     }
     final url = (data['url'] ?? '').toString();
     final key = (data['qrcode_key'] ?? '').toString();
     if (url.isEmpty || key.isEmpty) {
-      throw const BilibiliApiException('获取登录二维码失败');
+      throw BilibiliApiException(MediaStationL10n.t('获取登录二维码失败'));
     }
     return BilibiliQrGenerateResult(url: url, qrcodeKey: key);
   }
@@ -286,23 +292,28 @@ class BilibiliAuthStore extends ChangeNotifier {
       timeout: const Duration(seconds: 10),
     );
     if (res.status < 200 || res.status >= 300) {
-      throw BilibiliApiException('轮询扫码状态失败（HTTP ${res.status}）');
+      throw BilibiliApiException(
+        MediaStationL10n.trf(
+          '轮询扫码状态失败（HTTP {status}）',
+          <String, String>{'status': '${res.status}'},
+        ),
+      );
     }
     final decoded = jsonDecode(res.text);
     if (decoded is! Map) {
-      throw const BilibiliApiException('轮询扫码状态失败');
+      throw BilibiliApiException(MediaStationL10n.t('轮询扫码状态失败'));
     }
     final data = decoded['data'];
     if (data is! Map) {
-      throw const BilibiliApiException('轮询扫码状态失败');
+      throw BilibiliApiException(MediaStationL10n.t('轮询扫码状态失败'));
     }
     final code = _asInt(data['code']) ?? -1;
 
     if (code == 86101) {
       _consecutiveScanned = 0;
-      return const BilibiliQrPollOutcome(
+      return BilibiliQrPollOutcome(
         status: BiliQrPollStatus.waiting,
-        message: '请使用哔哩哔哩 App 扫码登录',
+        message: MediaStationL10n.t('请使用哔哩哔哩 App 扫码登录'),
       );
     }
 
@@ -310,23 +321,24 @@ class BilibiliAuthStore extends ChangeNotifier {
       _consecutiveScanned++;
       if (_consecutiveScanned >= maxConsecutiveScanned) {
         _consecutiveScanned = 0;
-        ui.toast('长时间未确认，已刷新二维码');
-        return const BilibiliQrPollOutcome(
+        final msg = MediaStationL10n.t('长时间未确认，已刷新二维码');
+        ui.toast(msg);
+        return BilibiliQrPollOutcome(
           status: BiliQrPollStatus.refreshed,
-          message: '长时间未确认，已刷新二维码',
+          message: msg,
         );
       }
-      return const BilibiliQrPollOutcome(
+      return BilibiliQrPollOutcome(
         status: BiliQrPollStatus.scanned,
-        message: '已扫码，请在手机端确认登录',
+        message: MediaStationL10n.t('已扫码，请在手机端确认登录'),
       );
     }
 
     if (code == 86038) {
       _consecutiveScanned = 0;
-      return const BilibiliQrPollOutcome(
+      return BilibiliQrPollOutcome(
         status: BiliQrPollStatus.expired,
-        message: '二维码已过期，正在刷新…',
+        message: MediaStationL10n.t('二维码已过期，正在刷新…'),
       );
     }
 
@@ -358,13 +370,23 @@ class BilibiliAuthStore extends ChangeNotifier {
       );
       return BilibiliQrPollOutcome(
         status: BiliQrPollStatus.success,
-        message: '登录成功，用户名：${saved.uname}',
+        message: MediaStationL10n.trf(
+          '登录成功，用户名：{name}',
+          <String, String>{'name': saved.uname},
+        ),
         account: saved,
       );
     }
 
     final msg = (data['message'] ?? '').toString().trim();
-    throw BilibiliApiException(msg.isEmpty ? '扫码登录失败（$code）' : msg);
+    throw BilibiliApiException(
+      msg.isEmpty
+          ? MediaStationL10n.trf(
+              '扫码登录失败（{code}）',
+              <String, String>{'code': '$code'},
+            )
+          : msg,
+    );
   }
 
   /// 通过粘贴的 Cookie 文本登录（按 `;` 拆分键值）。
@@ -375,7 +397,7 @@ class BilibiliAuthStore extends ChangeNotifier {
     final parsed = parseCookieString(raw);
     final sessdata = parsed['SESSDATA'] ?? '';
     if (sessdata.isEmpty) {
-      throw const FormatException('Cookie 中缺少 SESSDATA');
+      throw FormatException(MediaStationL10n.t('Cookie 中缺少 SESSDATA'));
     }
     return await _finalizeLogin(
       sessdata: sessdata,
@@ -396,9 +418,9 @@ class BilibiliAuthStore extends ChangeNotifier {
     _consecutiveScanned = 0;
     await storage.remove(accountStorageKey);
     api?.wbi.invalidate();
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
-    ui.toast('已退出哔哩哔哩账号');
+    ui.toast(MediaStationL10n.t('已退出哔哩哔哩账号'));
   }
 
   Future<BilibiliAccount> _finalizeLogin({
@@ -413,7 +435,9 @@ class BilibiliAuthStore extends ChangeNotifier {
     bool verifyLogin = false,
   }) async {
     if (sessdata.isEmpty) {
-      throw const BilibiliApiException('未获取到有效的登录 Cookie（SESSDATA）');
+      throw BilibiliApiException(
+        MediaStationL10n.t('未获取到有效的登录 Cookie（SESSDATA）'),
+      );
     }
     final previous = _account;
     if (buvid3.isNotEmpty) _buvid3 = buvid3;
@@ -437,7 +461,7 @@ class BilibiliAuthStore extends ChangeNotifier {
       final nav = await api.nav();
       if (verifyLogin && !nav.isLogin) {
         _account = previous;
-        throw const FormatException('Cookie 无效或已过期，请重新复制');
+        throw FormatException(MediaStationL10n.t('Cookie 无效或已过期，请重新复制'));
       }
       uname = nav.uname;
       face = nav.face;
@@ -451,27 +475,37 @@ class BilibiliAuthStore extends ChangeNotifier {
     final finalAccount = _account!.copyWith(uname: uname, face: face);
     _account = finalAccount;
     await storage.set(accountStorageKey, finalAccount.toJson());
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
     final displayName = uname.isNotEmpty ? uname : dedeUserId;
-    ui.toast('登录成功，用户名：$displayName');
+    ui.toast(
+      MediaStationL10n.trf(
+        '登录成功，用户名：{name}',
+        <String, String>{'name': displayName},
+      ),
+    );
     return finalAccount;
   }
 
-  void _syncSettingsDescription() {
+  void syncSettingsDescription() {
     if (settings == null) return;
     if (isLoggedIn) {
-      final name = uname.isNotEmpty ? uname : (_account?.dedeUserId ?? '已登录');
+      final name = uname.isNotEmpty
+          ? uname
+          : (_account?.dedeUserId ?? MediaStationL10n.t('已登录'));
       settings!.describe(
         'biliAccount',
-        subtitle: '已登录：$name',
-        buttonLabel: '退出登录',
+        subtitle: MediaStationL10n.trf(
+          '已登录：{name}',
+          <String, String>{'name': name},
+        ),
+        buttonLabel: MediaStationL10n.t('退出登录'),
       );
     } else {
       settings!.describe(
         'biliAccount',
-        subtitle: '未登录（最高 480P）',
-        buttonLabel: '登录',
+        subtitle: MediaStationL10n.t('未登录（最高 480P）'),
+        buttonLabel: MediaStationL10n.t('登录'),
       );
     }
   }

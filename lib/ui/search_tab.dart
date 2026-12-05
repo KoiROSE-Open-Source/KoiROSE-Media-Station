@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import '../services/request_service.dart';
 import '../services/search_controller.dart';
@@ -90,7 +91,10 @@ class _SearchTabState extends State<SearchTab> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: RoseSearchField(
                 controller: _inputController,
-                hintText: isBili ? '搜索，或粘贴链接、BV 号' : '搜索，或粘贴链接',
+                autofocus: true,
+                hintText: isBili
+                    ? MediaStationL10n.t('搜索，或粘贴链接、BV 号')
+                    : MediaStationL10n.t('搜索，或粘贴链接'),
                 onChanged: _handleInputChanged,
                 onSubmitted: _handleSubmit,
                 onClear: () => ctrl.search(''),
@@ -146,7 +150,7 @@ class _SearchTabState extends State<SearchTab> {
     final out = <Widget>[];
     for (var i = 0; i < specs.length; i++) {
       final kind = specs[i][0];
-      final label = specs[i][1];
+      final label = MediaStationL10n.t(specs[i][1]);
       if (i > 0) out.add(const SizedBox(width: 6));
       out.add(
         ChoiceChip(
@@ -172,15 +176,15 @@ class _SearchTabState extends State<SearchTab> {
         title: ctrl.error!,
         action: OutlinedButton(
           onPressed: () => ctrl.search(ctrl.keyword),
-          child: const Text('重试'),
+          child: Text(MediaStationL10n.t('重试')),
         ),
       );
     }
 
     if (!ctrl.hasSearched) {
-      return const RoseEmptyState(
+      return RoseEmptyState(
         icon: RoseIcons.search,
-        title: '搜索歌曲、专辑、歌单或 MV，也可以直接粘贴链接',
+        title: MediaStationL10n.t('搜索歌曲、专辑、歌单或 MV，也可以直接粘贴链接'),
       );
     }
 
@@ -188,7 +192,10 @@ class _SearchTabState extends State<SearchTab> {
     if (items.isEmpty) {
       return RoseEmptyState(
         icon: RoseIcons.search,
-        title: '没有找到“${ctrl.keyword}”。换个关键词，或换一个来源试试',
+        title: MediaStationL10n.trf(
+          '没有找到“{keyword}”。换个关键词，或换一个来源试试',
+          <String, String>{'keyword': ctrl.keyword},
+        ),
       );
     }
 
@@ -246,7 +253,7 @@ class _SearchTabState extends State<SearchTab> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '未登录哔哩哔哩，最高 480P。',
+                  MediaStationL10n.t('未登录哔哩哔哩，最高 480P。'),
                   style: TextStyle(
                     fontSize: 12,
                     color: colors.onTertiaryContainer,
@@ -256,7 +263,7 @@ class _SearchTabState extends State<SearchTab> {
               if (widget.onTapBilibiliLogin != null)
                 TextButton(
                   onPressed: widget.onTapBilibiliLogin,
-                  child: const Text('去登录'),
+                  child: Text(MediaStationL10n.t('去登录')),
                 ),
             ],
           ),
@@ -272,7 +279,13 @@ class _SearchTabState extends State<SearchTab> {
         children: <Widget>[
           Expanded(
             child: Text(
-              '第 ${ctrl.page} / ${ctrl.totalPages} 页',
+              MediaStationL10n.trf(
+                '第 {page} / {total} 页',
+                <String, String>{
+                  'page': '${ctrl.page}',
+                  'total': '${ctrl.totalPages}',
+                },
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: colors.onSurfaceVariant,
@@ -280,14 +293,14 @@ class _SearchTabState extends State<SearchTab> {
             ),
           ),
           Tooltip(
-            message: '上一页',
+            message: MediaStationL10n.t('上一页'),
             child: IconButton(
               icon: const Icon(RoseIcons.arrowBack, size: 18),
               onPressed: ctrl.canGoPrev ? ctrl.prevPage : null,
             ),
           ),
           Tooltip(
-            message: '下一页',
+            message: MediaStationL10n.t('下一页'),
             child: IconButton(
               icon: const Icon(RoseIcons.chevronRight, size: 18),
               onPressed: ctrl.canGoNext ? ctrl.nextPage : null,
@@ -330,7 +343,7 @@ class _SourceSegment extends StatelessWidget {
                 color: isNetease ? colors.secondaryContainer : Colors.transparent,
                 alignment: Alignment.center,
                 child: Text(
-                  '网易云',
+                  MediaStationL10n.t('网易云'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isNetease ? FontWeight.w600 : FontWeight.w400,
@@ -349,7 +362,7 @@ class _SourceSegment extends StatelessWidget {
                 color: !isNetease ? colors.secondaryContainer : Colors.transparent,
                 alignment: Alignment.center,
                 child: Text(
-                  '哔哩哔哩',
+                  MediaStationL10n.t('哔哩哔哩'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: !isNetease ? FontWeight.w600 : FontWeight.w400,

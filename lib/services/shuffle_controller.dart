@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../model/favorite.dart';
 import '../model/history_entry.dart';
 import '../model/media_item.dart';
@@ -244,8 +245,11 @@ class ShuffleController extends ChangeNotifier {
     final count = estimateSelectableCount();
     settings!.describe(
       'shuffleRange',
-      subtitle: '共 $count 首可随机',
-      buttonLabel: '选择',
+      subtitle: MediaStationL10n.trf(
+        '共 {count} 首可随机',
+        <String, String>{'count': '$count'},
+      ),
+      buttonLabel: MediaStationL10n.t('选择'),
     );
   }
 
@@ -277,14 +281,14 @@ class ShuffleController extends ChangeNotifier {
       _roomId = _safeRoomId();
       if (onEnabled != null) onEnabled!();
       if (showToast) {
-        host.ui.toast('已开启收藏随机');
+        host.ui.toast(MediaStationL10n.t('已开启收藏随机'));
       }
     } else {
       _roomId = null;
       if (disableReasonToast != null && disableReasonToast.isNotEmpty) {
         host.ui.toast(disableReasonToast);
       } else if (showToast) {
-        host.ui.toast('已关闭收藏随机');
+        host.ui.toast(MediaStationL10n.t('已关闭收藏随机'));
       }
     }
 
@@ -317,7 +321,7 @@ class ShuffleController extends ChangeNotifier {
         false,
         syncSetting: true,
         showToast: false,
-        disableReasonToast: '已切换房间，收藏随机已关闭',
+        disableReasonToast: MediaStationL10n.t('已切换房间，收藏随机已关闭'),
       );
     }
   }
@@ -329,7 +333,7 @@ class ShuffleController extends ChangeNotifier {
         false,
         syncSetting: true,
         showToast: false,
-        disableReasonToast: '连接已断开，收藏随机已关闭',
+        disableReasonToast: MediaStationL10n.t('连接已断开，收藏随机已关闭'),
       );
     }
   }
@@ -442,7 +446,7 @@ class ShuffleController extends ChangeNotifier {
     if (current != null && !current.requesterIsSelf) {
       if (!_standby) {
         _standby = true;
-        host.ui.toast('当前曲目由他人点播，暂不自动续播');
+        host.ui.toast(MediaStationL10n.t('当前曲目由他人点播，暂不自动续播'));
         _notify();
       }
       return;
@@ -559,7 +563,7 @@ class ShuffleController extends ChangeNotifier {
         false,
         syncSetting: true,
         showToast: false,
-        disableReasonToast: '连续 5 首无法播放，已停止随机',
+        disableReasonToast: MediaStationL10n.t('连续 5 首无法播放，已停止随机'),
       );
     }
   }
@@ -571,7 +575,12 @@ class ShuffleController extends ChangeNotifier {
     if (item.source == MediaSourceId.bilibili) {
       return await bilibili.resolve(item, announce: false);
     }
-    throw StateError('不支持随机播放的来源：${item.source}');
+    throw StateError(
+      MediaStationL10n.trf(
+        '不支持随机播放的来源：{source}',
+        <String, String>{'source': item.source},
+      ),
+    );
   }
 
   static bool _isDisconnectedPhase(String phase) {

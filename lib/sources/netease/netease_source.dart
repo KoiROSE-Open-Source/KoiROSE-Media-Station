@@ -1,5 +1,6 @@
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/media_item.dart';
 import '../media_source.dart';
 import 'lyric_merge.dart';
@@ -12,7 +13,10 @@ class NoCopyrightTrackException implements Exception {
   final String title;
 
   @override
-  String toString() => '《$title》暂无版权，已跳过';
+  String toString() => MediaStationL10n.trf(
+        '《{title}》暂无版权，已跳过',
+        <String, String>{'title': title},
+      );
 }
 
 /// 网易云音乐数据源（搜索、歌单/专辑展开、单曲与 MV 点播组装）。

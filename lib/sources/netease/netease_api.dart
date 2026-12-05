@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/media_item.dart';
 import 'weapi.dart';
 
@@ -241,7 +242,7 @@ class NeteaseApi {
     final data = await _getJson(uri);
     final pl = _asMap(data['playlist']);
     if (pl == null) {
-      throw const NeteaseApiException('歌单不存在或已删除');
+      throw NeteaseApiException(MediaStationL10n.t('歌单不存在或已删除'));
     }
     final creator = _asMap(pl['creator']);
     final plId = (pl['id'] ?? id).toString();
@@ -288,7 +289,7 @@ class NeteaseApi {
     );
     final album = _asMap(data['album']);
     if (album == null) {
-      throw const NeteaseApiException('专辑不存在或已删除');
+      throw NeteaseApiException(MediaStationL10n.t('专辑不存在或已删除'));
     }
     final artist = _asMap(album['artist']);
     final albumId = (album['id'] ?? id).toString();
@@ -332,7 +333,7 @@ class NeteaseApi {
     final inner = _asMap(data['data']);
     final url = (inner?['url'] ?? '').toString().trim();
     if (url.isEmpty) {
-      throw const NeteaseApiException('获取 MV 播放地址失败');
+      throw NeteaseApiException(MediaStationL10n.t('获取 MV 播放地址失败'));
     }
     return url;
   }
@@ -345,7 +346,7 @@ class NeteaseApi {
     );
     final inner = _asMap(data['data']);
     if (inner == null) {
-      throw const NeteaseApiException('获取 MV 详情失败');
+      throw NeteaseApiException(MediaStationL10n.t('获取 MV 详情失败'));
     }
     final durMs = _asInt(inner['duration']) ?? 0;
     return NeteaseMvDetail(
@@ -464,14 +465,14 @@ class NeteaseApi {
       } catch (e) {
         if (e is TimeoutException) {
           if (attempt == 1) {
-            throw const NeteaseApiException('网易云请求超时，请稍后重试');
+            throw NeteaseApiException(MediaStationL10n.t('网易云请求超时，请稍后重试'));
           }
           continue;
         }
         rethrow;
       }
     }
-    throw const NeteaseApiException('网易云请求超时，请稍后重试');
+    throw NeteaseApiException(MediaStationL10n.t('网易云请求超时，请稍后重试'));
   }
 
   Map<String, Object?> _decodeAndCheck(NetResponse resp) {
@@ -485,24 +486,35 @@ class NeteaseApi {
 
     final code = _asInt(map?['code']);
     if (code == -462 || code == -460 || code == 460) {
-      throw NeteaseApiException('网易云风控校验，请稍后重试', code: code);
+      throw NeteaseApiException(
+        MediaStationL10n.t('网易云风控校验，请稍后重试'),
+        code: code,
+      );
     }
 
     if (resp.status < 200 || resp.status >= 300) {
       throw NeteaseApiException(
-        '网易云请求失败（HTTP ${resp.status}）',
+        MediaStationL10n.trf(
+          '网易云请求失败（HTTP {status}）',
+          <String, String>{'status': '${resp.status}'},
+        ),
         code: resp.status,
       );
     }
 
     if (map == null) {
-      throw const NeteaseApiException('网易云响应格式异常');
+      throw NeteaseApiException(MediaStationL10n.t('网易云响应格式异常'));
     }
 
     if (code != 200) {
       final msg = (map['message'] ?? map['msg'] ?? '').toString().trim();
       throw NeteaseApiException(
-        msg.isEmpty ? '网易云接口返回错误（$code）' : msg,
+        msg.isEmpty
+            ? MediaStationL10n.trf(
+                '网易云接口返回错误（{code}）',
+                <String, String>{'code': '$code'},
+              )
+            : msg,
         code: code,
       );
     }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/favorite.dart';
 import '../model/media_item.dart';
 import '../services/favorites_store.dart';
@@ -122,188 +123,210 @@ class _ShuffleRangeDialogState extends State<ShuffleRangeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RoseTheme.colorsOf(context);
-    final allSelected =
-        _favorites.isNotEmpty && _selectedKeys.length == _favorites.length;
+    return ListenableBuilder(
+      listenable: MediaStationL10n.notifier,
+      builder: (BuildContext context, Widget? _) {
+        final colors = RoseTheme.colorsOf(context);
+        final allSelected =
+            _favorites.isNotEmpty && _selectedKeys.length == _favorites.length;
 
-    return SizedBox(
-      height: 480,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-            child: Row(
-              children: <Widget>[
-                Text(
-                  '随机权重',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                ChoiceChip(
-                  label: const Text('按条目等权'),
-                  selected: _weight == ShuffleWeight.entry,
-                  onSelected: (bool v) {
-                    if (v) {
-                      setState(() {
-                        _weight = ShuffleWeight.entry;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(width: 6),
-                ChoiceChip(
-                  label: const Text('按曲目等权'),
-                  selected: _weight == ShuffleWeight.song,
-                  onSelected: (bool v) {
-                    if (v) {
-                      setState(() {
-                        _weight = ShuffleWeight.song;
-                      });
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _favorites.isEmpty
-                  ? const RoseEmptyState(
-                      icon: RoseIcons.starBorder,
-                      title: '还没有收藏。在搜索结果上点星标，它们会出现在这里',
-                    )
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        itemCount: _favorites.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          final fav = _favorites[index];
-                          final checked = _selectedKeys.contains(fav.key);
-                          final isCollection =
-                              fav.type == MediaItemKind.playlist ||
-                                  fav.type == MediaItemKind.album;
-                          final expanded = _expandedTracks[fav.key];
-                          final loading = _loadingCollections.contains(fav.key);
-
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              if (index > 0)
-                                Divider(height: 1, color: colors.outlineVariant),
-                              Row(
-                                children: <Widget>[
-                                  Checkbox(
-                                    value: checked,
-                                    onChanged: (bool? v) {
-                                      setState(() {
-                                        if (v == true) {
-                                          _selectedKeys.add(fav.key);
-                                        } else {
-                                          _selectedKeys.remove(fav.key);
-                                        }
-                                      });
-                                    },
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      fav.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: colors.onSurface,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isCollection)
-                                    loading
-                                        ? const Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                            ),
-                                            child: SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                              ),
-                                            ),
-                                          )
-                                        : TextButton(
-                                            onPressed: () =>
-                                                _toggleExpandCollection(fav),
-                                            child: Text(
-                                              expanded != null ? '收起' : '选曲',
-                                            ),
-                                          ),
-                                ],
-                              ),
-                              if (expanded != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                    left: 28,
-                                    bottom: 6,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: _buildSubTrackRows(
-                                      colors,
-                                      fav.key,
-                                      expanded,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          );
-                        },
+        return SizedBox(
+          height: 480,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Row(
+                  children: <Widget>[
+                    Text(
+                      MediaStationL10n.t('随机权重'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
                       ),
                     ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: Row(
-              children: <Widget>[
-                TextButton(
-                  onPressed: _favorites.isEmpty
-                      ? null
-                      : () {
+                    const SizedBox(width: 10),
+                    ChoiceChip(
+                      label: Text(MediaStationL10n.t('按条目等权')),
+                      selected: _weight == ShuffleWeight.entry,
+                      onSelected: (bool v) {
+                        if (v) {
                           setState(() {
-                            if (allSelected) {
-                              _selectedKeys.clear();
-                            } else {
-                              for (var i = 0; i < _favorites.length; i++) {
-                                _selectedKeys.add(_favorites[i].key);
-                              }
-                            }
+                            _weight = ShuffleWeight.entry;
                           });
-                        },
-                  child: Text(allSelected ? '取消全选' : '全选'),
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: Text(MediaStationL10n.t('按曲目等权')),
+                      selected: _weight == ShuffleWeight.song,
+                      onSelected: (bool v) {
+                        if (v) {
+                          setState(() {
+                            _weight = ShuffleWeight.song;
+                          });
+                        }
+                      },
+                    ),
+                  ],
                 ),
-                const Expanded(child: SizedBox.shrink()),
-                FilledButton(
-                  onPressed: _saveAndClose,
-                  child: const Text('确定'),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _favorites.isEmpty
+                      ? RoseEmptyState(
+                          icon: RoseIcons.starBorder,
+                          title: MediaStationL10n.t(
+                            '还没有收藏。在搜索结果上点星标，它们会出现在这里',
+                          ),
+                        )
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: ListView.builder(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            itemCount: _favorites.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              final fav = _favorites[index];
+                              final checked = _selectedKeys.contains(fav.key);
+                              final isCollection =
+                                  fav.type == MediaItemKind.playlist ||
+                                      fav.type == MediaItemKind.album;
+                              final expanded = _expandedTracks[fav.key];
+                              final loading =
+                                  _loadingCollections.contains(fav.key);
+
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: <Widget>[
+                                  if (index > 0)
+                                    Divider(
+                                      height: 1,
+                                      color: colors.outlineVariant,
+                                    ),
+                                  Row(
+                                    children: <Widget>[
+                                      Checkbox(
+                                        value: checked,
+                                        onChanged: (bool? v) {
+                                          setState(() {
+                                            if (v == true) {
+                                              _selectedKeys.add(fav.key);
+                                            } else {
+                                              _selectedKeys.remove(fav.key);
+                                            }
+                                          });
+                                        },
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          fav.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isCollection)
+                                        loading
+                                            ? const Padding(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                ),
+                                                child: SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                  ),
+                                                ),
+                                              )
+                                            : TextButton(
+                                                onPressed: () =>
+                                                    _toggleExpandCollection(
+                                                  fav,
+                                                ),
+                                                child: Text(
+                                                  expanded != null
+                                                      ? MediaStationL10n.t('收起')
+                                                      : MediaStationL10n.t(
+                                                          '选曲',
+                                                        ),
+                                                ),
+                                              ),
+                                    ],
+                                  ),
+                                  if (expanded != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: 28,
+                                        bottom: 6,
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: _buildSubTrackRows(
+                                          colors,
+                                          fav.key,
+                                          expanded,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: Row(
+                  children: <Widget>[
+                    TextButton(
+                      onPressed: _favorites.isEmpty
+                          ? null
+                          : () {
+                              setState(() {
+                                if (allSelected) {
+                                  _selectedKeys.clear();
+                                } else {
+                                  for (var i = 0; i < _favorites.length; i++) {
+                                    _selectedKeys.add(_favorites[i].key);
+                                  }
+                                }
+                              });
+                            },
+                      child: Text(
+                        allSelected
+                            ? MediaStationL10n.t('取消全选')
+                            : MediaStationL10n.t('全选'),
+                      ),
+                    ),
+                    const Expanded(child: SizedBox.shrink()),
+                    FilledButton(
+                      onPressed: _saveAndClose,
+                      child: Text(MediaStationL10n.t('确定')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

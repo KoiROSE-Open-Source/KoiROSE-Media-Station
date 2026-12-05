@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
+
 /// 单曲循环控制器（07-media-station.md §5.9）。
 ///
 /// 由每秒定时器驱动，独立于对话框生命周期：
@@ -65,14 +67,14 @@ class LoopController extends ChangeNotifier {
       _roomId = _safeRoomId();
       if (onEnabled != null) onEnabled!();
       if (showToast) {
-        host.ui.toast('已开启单曲循环');
+        host.ui.toast(MediaStationL10n.t('已开启单曲循环'));
       }
     } else {
       _roomId = null;
       if (disableReasonToast != null && disableReasonToast.isNotEmpty) {
         host.ui.toast(disableReasonToast);
       } else if (showToast) {
-        host.ui.toast('已关闭单曲循环');
+        host.ui.toast(MediaStationL10n.t('已关闭单曲循环'));
       }
     }
 
@@ -106,7 +108,7 @@ class LoopController extends ChangeNotifier {
         false,
         syncSetting: true,
         showToast: false,
-        disableReasonToast: '已切换房间，单曲循环已关闭',
+        disableReasonToast: MediaStationL10n.t('已切换房间，单曲循环已关闭'),
       );
     }
   }
@@ -119,7 +121,7 @@ class LoopController extends ChangeNotifier {
         false,
         syncSetting: true,
         showToast: false,
-        disableReasonToast: '连接已断开，单曲循环已关闭',
+        disableReasonToast: MediaStationL10n.t('连接已断开，单曲循环已关闭'),
       );
     }
   }
@@ -151,7 +153,7 @@ class LoopController extends ChangeNotifier {
     if (current != null && !current.requesterIsSelf) {
       if (!_standby) {
         _standby = true;
-        host.ui.toast('当前曲目由他人点播，暂不自动续播');
+        host.ui.toast(MediaStationL10n.t('当前曲目由他人点播，暂不自动续播'));
         _notify();
       }
       return;

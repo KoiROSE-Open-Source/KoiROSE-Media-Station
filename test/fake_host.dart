@@ -669,19 +669,51 @@ final class FakeRoseHost implements RoseHost {
   final FakeWireHost wire;
   @override
   final FakeI18nHost i18n;
+  @override
+  final PrivacyHost privacy = FakePrivacyHost();
+}
+
+final class FakePrivacyHost implements PrivacyHost {
+  @override
+  bool allowPublicTranslationFallback = false;
+
+  @override
+  Stream<bool> get allowPublicTranslationFallbackChanges =>
+      const Stream<bool>.empty();
 }
 
 final class FakeI18nHost implements I18nHost {
-  String currentLocale = 'zh_CN';
+  FakeI18nHost({String initialLocale = 'zh_CN'})
+      : currentLocale = initialLocale;
+
+  String currentLocale;
+  final StreamController<String> _changes = StreamController<String>.broadcast();
+  final Map<String, Map<String, String>> overrides = {};
+
+  void setLocale(String code) {
+    if (currentLocale == code) return;
+    currentLocale = code;
+    if (!_changes.isClosed) {
+      _changes.add(code);
+    }
+  }
 
   @override
   String get localeCode => currentLocale;
 
   @override
-  Stream<String> get changes => const Stream<String>.empty();
+  Stream<String> get changes => _changes.stream;
 
   @override
-  String tr(String key, [Map<String, String>? params]) => key;
+  String tr(String key, [Map<String, String>? params]) {
+    var out = overrides[currentLocale]?[key] ?? key;
+    if (params != null && params.isNotEmpty) {
+      params.forEach((k, v) {
+        out = out.replaceAll('{$k}', v);
+      });
+    }
+    return out;
+  }
 }
 
 final class FakeRosePipelines implements RosePipelines {

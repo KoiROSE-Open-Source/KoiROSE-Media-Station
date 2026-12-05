@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
+
 /// 云同步接口 HTTP 409 冲突异常。
 class SyncConflictException implements Exception {
   const SyncConflictException({this.remoteUpdatedAt});
@@ -9,7 +11,7 @@ class SyncConflictException implements Exception {
   final int? remoteUpdatedAt;
 
   @override
-  String toString() => '云端快照存在更新冲突';
+  String toString() => MediaStationL10n.t('云端快照存在更新冲突');
 }
 
 /// 云同步接口错误异常。
@@ -125,14 +127,14 @@ class SyncClient {
     }
     final decoded = jsonDecode(res.text);
     if (decoded is! Map) {
-      throw const SyncApiException('云端返回了无法解析的数据');
+      throw SyncApiException(MediaStationL10n.t('云端返回了无法解析的数据'));
     }
     final rawSnapshot = decoded['snapshot'];
     if (rawSnapshot == null) {
       return SyncGetResult(notModified: false, envelope: null, rev: rev);
     }
     if (rawSnapshot is! Map) {
-      throw const SyncApiException('云端快照格式不正确');
+      throw SyncApiException(MediaStationL10n.t('云端快照格式不正确'));
     }
     final env = <String, Object?>{};
     rawSnapshot.forEach((Object? k, Object? v) {
@@ -201,11 +203,23 @@ class SyncClient {
   static void _throwForErrorStatus(NetResponse res) {
     if (res.status >= 200 && res.status < 300) return;
     if (res.status == 413) {
-      throw const SyncApiException('云端收藏包已满 512KB，请联系铭', status: 413);
+      throw SyncApiException(
+        MediaStationL10n.t('云端收藏包已满 512KB，请联系铭'),
+        status: 413,
+      );
     }
     if (res.status == 429 || res.status == 503) {
-      throw SyncApiException('云端同步服务繁忙，请稍后再试', status: res.status);
+      throw SyncApiException(
+        MediaStationL10n.t('云端同步服务繁忙，请稍后再试'),
+        status: res.status,
+      );
     }
-    throw SyncApiException('云同步请求失败（HTTP ${res.status}）', status: res.status);
+    throw SyncApiException(
+      MediaStationL10n.trf(
+        '云同步请求失败（HTTP {status}）',
+        <String, String>{'status': '${res.status}'},
+      ),
+      status: res.status,
+    );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import '../services/request_service.dart';
 
@@ -93,7 +94,13 @@ class RadioSource {
   /// 格式化标题：`<名称> - 电台 - <分钟数> 分钟`。
   static String buildTitle(String stationName, int durationSec) {
     final minutes = (durationSec / 60).round();
-    return '$stationName - 电台 - $minutes 分钟';
+    return MediaStationL10n.trf(
+      '{name} - 电台 - {minutes} 分钟',
+      <String, String>{
+        'name': stationName,
+        'minutes': '$minutes',
+      },
+    );
   }
 }
 
@@ -110,45 +117,50 @@ class RadioPickerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RoseTheme.colorsOf(context);
-    final minutes = (radioSource.durationSec / 60).round();
+    return ListenableBuilder(
+      listenable: MediaStationL10n.notifier,
+      builder: (BuildContext context, Widget? _) {
+        final colors = RoseTheme.colorsOf(context);
+        final minutes = (radioSource.durationSec / 60).round();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                for (var i = 0; i < RadioSource.stations.length; i++) ...<Widget>[
-                  if (i > 0) Divider(height: 1, color: colors.outlineVariant),
-                  _RadioStationTile(
-                    station: RadioSource.stations[i],
-                    durationMinutes: minutes,
-                    onTap: () async {
-                      final st = RadioSource.stations[i];
-                      final item = radioSource.buildItem(st);
-                      final req = radioSource.buildRequest(st);
-                      Navigator.of(context).pop();
-                      await requestService.requestItem(
-                        item,
-                        prebuiltRequest: req,
-                      );
-                    },
-                  ),
-                ],
-              ],
-            ),
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (var i = 0; i < RadioSource.stations.length; i++) ...<Widget>[
+                      if (i > 0) Divider(height: 1, color: colors.outlineVariant),
+                      _RadioStationTile(
+                        station: RadioSource.stations[i],
+                        durationMinutes: minutes,
+                        onTap: () async {
+                          final st = RadioSource.stations[i];
+                          final item = radioSource.buildItem(st);
+                          final req = radioSource.buildRequest(st);
+                          Navigator.of(context).pop();
+                          await requestService.requestItem(
+                            item,
+                            prebuiltRequest: req,
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -199,7 +211,10 @@ class _RadioStationTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '电台 · $durationMinutes 分钟 · 320 kbps',
+                    MediaStationL10n.trf(
+                      '电台 · {minutes} 分钟 · 320 kbps',
+                      <String, String>{'minutes': '$durationMinutes'},
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurfaceVariant,
@@ -209,7 +224,10 @@ class _RadioStationTile extends StatelessWidget {
               ),
             ),
             Tooltip(
-              message: '点播${station.name}',
+              message: MediaStationL10n.trf(
+                '点播{title}',
+                <String, String>{'title': station.name},
+              ),
               child: Icon(
                 RoseIcons.playArrow,
                 size: 20,

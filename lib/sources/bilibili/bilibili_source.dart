@@ -1,5 +1,6 @@
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/media_item.dart';
 import '../media_source.dart';
 import 'bilibili_api.dart';
@@ -78,7 +79,7 @@ class BilibiliSource implements MediaSource {
 
     final view = await _fetchViewFor(item);
     if (view.pages.isEmpty) {
-      throw const BilibiliApiException('无法确定有效的分集');
+      throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
 
     final targetPage = pageNumber ?? item.pageNumber;
@@ -91,7 +92,12 @@ class BilibiliSource implements MediaSource {
         }
       }
       if (found == null) {
-        throw BilibiliApiException('未找到分P: P$targetPage');
+        throw BilibiliApiException(
+          MediaStationL10n.trf(
+            '未找到分P: P{page}',
+            <String, String>{'page': '$targetPage'},
+          ),
+        );
       }
       return BiliRequestDecision.direct(_buildPageItem(view, found));
     }
@@ -124,7 +130,7 @@ class BilibiliSource implements MediaSource {
   Future<MediaCollectionDetail> drillDown(MediaItem item) async {
     final view = await _fetchViewFor(item);
     if (view.pages.isEmpty) {
-      throw const BilibiliApiException('无法确定有效的分集');
+      throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
     return _buildCollectionDetail(view);
   }
@@ -157,11 +163,11 @@ class BilibiliSource implements MediaSource {
   }) async {
     final seasonId = item.seasonId ?? int.tryParse(item.mediaId) ?? 0;
     if (seasonId <= 0) {
-      throw const BilibiliApiException('无法确定有效的分集');
+      throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
     final eps = await api.pugvEpList(seasonId);
     if (eps.isEmpty) {
-      throw const BilibiliApiException('无法确定有效的分集');
+      throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
     final ep = eps.first;
     final playData = await api.pugvPlayUrl(
@@ -224,7 +230,12 @@ class BilibiliSource implements MediaSource {
           }
         }
         if (matched == null) {
-          throw BilibiliApiException('未找到分P: P${item.pageNumber}');
+          throw BilibiliApiException(
+            MediaStationL10n.trf(
+              '未找到分P: P{page}',
+              <String, String>{'page': '${item.pageNumber}'},
+            ),
+          );
         }
         cid = matched.cid;
         if (durationSec <= 0) durationSec = matched.durationSec;
@@ -235,7 +246,7 @@ class BilibiliSource implements MediaSource {
     }
 
     if (cid <= 0) {
-      throw const BilibiliApiException('无法确定有效的分集');
+      throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
 
     final qn = _videoQn;
@@ -255,7 +266,7 @@ class BilibiliSource implements MediaSource {
     );
 
     if (picked.url.isEmpty) {
-      throw const BilibiliApiException('获取播放地址失败');
+      throw BilibiliApiException(MediaStationL10n.t('获取播放地址失败'));
     }
 
     final finalDur =

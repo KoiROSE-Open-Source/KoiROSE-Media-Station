@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../model/favorite.dart';
 import '../model/media_item.dart';
 
@@ -145,7 +146,15 @@ class FavoritesStore extends ChangeNotifier {
   /// 添加或恢复收藏（不可收藏类型会抛出 [ArgumentError]）。
   Favorite add(MediaItem item) {
     if (!item.isFavoritable) {
-      throw ArgumentError('该类型不支持收藏：${item.source}/${item.kind}');
+      throw ArgumentError(
+        MediaStationL10n.trf(
+          '该类型不支持收藏：{source}/{kind}',
+          <String, String>{
+            'source': item.source,
+            'kind': item.kind,
+          },
+        ),
+      );
     }
     final now = _nowMsProvider();
     final fav = Favorite.fromMediaItem(item, nowMs: now);

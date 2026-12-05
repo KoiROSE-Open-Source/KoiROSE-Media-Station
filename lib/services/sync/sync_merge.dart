@@ -1,3 +1,4 @@
+import '../../l10n.dart';
 import '../../model/favorite.dart';
 
 /// 收藏云同步合并算法与快照编解码（严格对齐 07-media-station.md §5.10）。
@@ -108,7 +109,7 @@ abstract final class SyncMerge {
   static List<Favorite> decodeSnapshot(Map<String, Object?> snapshot) {
     final rawItems = snapshot['items'];
     if (rawItems is! List) {
-      throw const FormatException('云端快照缺少 items 列表');
+      throw FormatException(MediaStationL10n.t('云端快照缺少 items 列表'));
     }
     final out = <Favorite>[];
     for (var i = 0; i < rawItems.length; i++) {

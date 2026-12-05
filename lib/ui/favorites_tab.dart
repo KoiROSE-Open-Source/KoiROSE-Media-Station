@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/favorite.dart';
 import '../model/media_item.dart';
 import '../services/favorites_store.dart';
@@ -77,7 +78,10 @@ class _FavoritesTabState extends State<FavoritesTab> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${filtered.length} 项',
+                    MediaStationL10n.trf(
+                      '{count} 项',
+                      <String, String>{'count': '${filtered.length}'},
+                    ),
                     style: TextStyle(
                       fontSize: 12,
                       color: colors.onSurfaceVariant,
@@ -110,7 +114,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
     final out = <Widget>[];
     for (var i = 0; i < specs.length; i++) {
       final group = specs[i][0];
-      final label = specs[i][1];
+      final label = MediaStationL10n.t(specs[i][1]);
       if (i > 0) out.add(const SizedBox(width: 6));
       out.add(
         ChoiceChip(
@@ -135,16 +139,16 @@ class _FavoritesTabState extends State<FavoritesTab> {
     List<Favorite> pageItems,
   ) {
     if (totalActive == 0) {
-      return const RoseEmptyState(
+      return RoseEmptyState(
         icon: RoseIcons.starBorder,
-        title: '还没有收藏。在搜索结果上点星标，它们会出现在这里',
+        title: MediaStationL10n.t('还没有收藏。在搜索结果上点星标，它们会出现在这里'),
       );
     }
 
     if (pageItems.isEmpty) {
-      return const RoseEmptyState(
+      return RoseEmptyState(
         icon: RoseIcons.starBorder,
-        title: '当前分类下还没有收藏',
+        title: MediaStationL10n.t('当前分类下还没有收藏'),
       );
     }
 
@@ -188,7 +192,13 @@ class _FavoritesTabState extends State<FavoritesTab> {
         children: <Widget>[
           Expanded(
             child: Text(
-              '第 $page / $totalPages 页',
+              MediaStationL10n.trf(
+                '第 {page} / {total} 页',
+                <String, String>{
+                  'page': '$page',
+                  'total': '$totalPages',
+                },
+              ),
               style: TextStyle(
                 fontSize: 12,
                 color: colors.onSurfaceVariant,
@@ -196,7 +206,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
             ),
           ),
           Tooltip(
-            message: '上一页',
+            message: MediaStationL10n.t('上一页'),
             child: IconButton(
               icon: const Icon(RoseIcons.arrowBack, size: 18),
               onPressed: page > 1
@@ -209,7 +219,7 @@ class _FavoritesTabState extends State<FavoritesTab> {
             ),
           ),
           Tooltip(
-            message: '下一页',
+            message: MediaStationL10n.t('下一页'),
             child: IconButton(
               icon: const Icon(RoseIcons.chevronRight, size: 18),
               onPressed: page < totalPages

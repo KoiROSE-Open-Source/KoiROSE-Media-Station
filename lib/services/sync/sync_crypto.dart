@@ -3,14 +3,14 @@ import 'dart:typed_data';
 
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/favorite.dart';
 import 'sync_merge.dart';
 
 /// 同步口令错误或 GCM 校验失败异常（绝不修改云端数据）。
 class SyncWrongPassphraseException implements Exception {
-  const SyncWrongPassphraseException([
-    this.message = '同步口令不正确，云端数据未被修改',
-  ]);
+  SyncWrongPassphraseException([String? message])
+      : message = message ?? MediaStationL10n.t('同步口令不正确，云端数据未被修改');
 
   final String message;
 
@@ -189,7 +189,7 @@ class SyncCrypto {
     required int updatedAt,
   }) async {
     if (!writerRegex.hasMatch(writer)) {
-      throw const SyncEnvelopeFormatException('writer 设备标识格式非法');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('writer 设备标识格式非法'));
     }
     final snapshot = SyncMerge.encodeSnapshot(records, updatedAt: updatedAt);
     final plaintext = utf8.encode(jsonEncode(snapshot));
@@ -227,52 +227,65 @@ class SyncCrypto {
   }) {
     final v = _asInt(envelope['v']);
     if (v != 1 && v != 2) {
-      throw SyncEnvelopeFormatException('不支持的信封版本：$v');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.trf(
+          '不支持的信封版本：{v}',
+          <String, String>{'v': '$v'},
+        ),
+      );
     }
 
     if (v == 2) {
       if (!_sameKeySet(envelope.keys, _v2Keys)) {
-        throw const SyncEnvelopeFormatException('v2 信封键集合不符合规格');
+        throw SyncEnvelopeFormatException(
+          MediaStationL10n.t('v2 信封键集合不符合规格'),
+        );
       }
       final writer = (envelope['writer'] ?? '').toString();
       if (!writerRegex.hasMatch(writer)) {
-        throw const SyncEnvelopeFormatException('信封 writer 格式非法');
+        throw SyncEnvelopeFormatException(MediaStationL10n.t('信封 writer 格式非法'));
       }
     } else {
       final writer = envelope['writer'];
       if (writer != null && !writerRegex.hasMatch(writer.toString())) {
-        throw const SyncEnvelopeFormatException('信封 writer 格式非法');
+        throw SyncEnvelopeFormatException(MediaStationL10n.t('信封 writer 格式非法'));
       }
     }
 
     if (envelope['alg'] != 'AES-GCM-256') {
-      throw const SyncEnvelopeFormatException('信封加密算法不受支持');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('信封加密算法不受支持'));
     }
 
     final kdf = envelope['kdf'];
     if (kdf is! Map) {
-      throw const SyncEnvelopeFormatException('信封缺少 kdf 字段');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('信封缺少 kdf 字段'));
     }
     if (v == 2 && !_sameKeySet(kdf.keys.map((Object? k) => '$k'), _kdfKeys)) {
-      throw const SyncEnvelopeFormatException('kdf 键集合不符合规格');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('kdf 键集合不符合规格'));
     }
     if (kdf['alg'] != 'PBKDF2-SHA256') {
-      throw const SyncEnvelopeFormatException('信封 KDF 算法不受支持');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('信封 KDF 算法不受支持'));
     }
     final iter = _asInt(kdf['iter']);
     if (iter == null || iter < minIterations) {
-      throw const SyncEnvelopeFormatException('KDF 迭代次数低于安全下限 100000');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.t('KDF 迭代次数低于安全下限 100000'),
+      );
     }
     final salt = _decodeBase64Strict(kdf['salt'], expectedLen: 32, name: 'salt');
     if (salt.length != 32) {
-      throw const SyncEnvelopeFormatException('salt 长度必须为 32 字节');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.t('salt 长度必须为 32 字节'),
+      );
     }
 
     if (v == 2) {
       final wrapped = envelope['wrapped'];
       if (wrapped is! Map ||
           !_sameKeySet(wrapped.keys.map((Object? k) => '$k'), _wrappedKeys)) {
-        throw const SyncEnvelopeFormatException('wrapped 键集合不符合规格');
+        throw SyncEnvelopeFormatException(
+          MediaStationL10n.t('wrapped 键集合不符合规格'),
+        );
       }
       _decodeBase64Strict(wrapped['iv'], expectedLen: 12, name: 'wrapped.iv');
       _decodeBase64Strict(wrapped['ct'], expectedLen: 48, name: 'wrapped.ct');
@@ -281,20 +294,22 @@ class SyncCrypto {
     _decodeBase64Strict(envelope['iv'], expectedLen: 12, name: 'iv');
     final ct = _decodeBase64Strict(envelope['ct'], name: 'ct');
     if (ct.length < 16) {
-      throw const SyncEnvelopeFormatException('密文长度不足');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('密文长度不足'));
     }
 
     final updatedAt = _asInt(envelope['updatedAt']);
     if (updatedAt == null || updatedAt < 0) {
-      throw const SyncEnvelopeFormatException('updatedAt 非法');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('updatedAt 非法'));
     }
     if (updatedAt > nowMs + maxFutureSkewMs) {
-      throw const SyncEnvelopeFormatException('信封时间戳超出未来 10 分钟限制');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.t('信封时间戳超出未来 10 分钟限制'),
+      );
     }
 
     final itemCount = _asInt(envelope['itemCount']);
     if (v == 2 && (itemCount == null || itemCount < 0)) {
-      throw const SyncEnvelopeFormatException('itemCount 非法');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('itemCount 非法'));
     }
   }
 
@@ -331,7 +346,7 @@ class SyncCrypto {
           aad: utf8.encode('$uid|1|$updatedAt'),
         );
       } catch (_) {
-        throw const SyncWrongPassphraseException();
+        throw SyncWrongPassphraseException();
       }
       final records = _parsePlaintextRecords(plain);
       final upgradedKey = await createKeyMaterial(
@@ -369,7 +384,7 @@ class SyncCrypto {
         aad: utf8.encode('$uid|2|$updatedAt'),
       );
     } catch (_) {
-      throw const SyncWrongPassphraseException();
+      throw SyncWrongPassphraseException();
     }
 
     final records = _parsePlaintextRecords(plain);
@@ -398,7 +413,9 @@ class SyncCrypto {
     validateEnvelope(envelope, nowMs: nowMs);
     final v = _asInt(envelope['v'])!;
     if (v != 2) {
-      throw const SyncWrongPassphraseException('检测到旧版加密快照，请重新输入同步口令');
+      throw SyncWrongPassphraseException(
+        MediaStationL10n.t('检测到旧版加密快照，请重新输入同步口令'),
+      );
     }
     final iv = base64Decode(envelope['iv'].toString());
     final ct = base64Decode(envelope['ct'].toString());
@@ -413,7 +430,9 @@ class SyncCrypto {
         aad: utf8.encode('$uid|2|$updatedAt'),
       );
     } catch (_) {
-      throw const SyncWrongPassphraseException('同步口令或密钥已变更，请重新开启同步');
+      throw SyncWrongPassphraseException(
+        MediaStationL10n.t('同步口令或密钥已变更，请重新开启同步'),
+      );
     }
 
     return DecryptedSyncPayload(
@@ -428,7 +447,7 @@ class SyncCrypto {
   static List<Favorite> _parsePlaintextRecords(Uint8List plain) {
     final decoded = jsonDecode(utf8.decode(plain));
     if (decoded is! Map) {
-      throw const SyncEnvelopeFormatException('解密后的快照格式不正确');
+      throw SyncEnvelopeFormatException(MediaStationL10n.t('解密后的快照格式不正确'));
     }
     final map = <String, Object?>{};
     decoded.forEach((Object? k, Object? v) {
@@ -443,17 +462,32 @@ class SyncCrypto {
     required String name,
   }) {
     if (raw is! String || raw.isEmpty) {
-      throw SyncEnvelopeFormatException('字段 $name 缺失');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.trf(
+          '字段 {name} 缺失',
+          <String, String>{'name': name},
+        ),
+      );
     }
     try {
       final bytes = base64Decode(raw);
       if (expectedLen != null && bytes.length != expectedLen) {
-        throw SyncEnvelopeFormatException('字段 $name 长度必须为 $expectedLen 字节');
+        throw SyncEnvelopeFormatException(
+          MediaStationL10n.trf(
+            '字段 {name} 长度必须为 {len} 字节',
+            <String, String>{'name': name, 'len': '$expectedLen'},
+          ),
+        );
       }
       return Uint8List.fromList(bytes);
     } catch (e) {
       if (e is SyncEnvelopeFormatException) rethrow;
-      throw SyncEnvelopeFormatException('字段 $name 不是合法的 Base64');
+      throw SyncEnvelopeFormatException(
+        MediaStationL10n.trf(
+          '字段 {name} 不是合法的 Base64',
+          <String, String>{'name': name},
+        ),
+      );
     }
   }
 

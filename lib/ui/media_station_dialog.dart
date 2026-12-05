@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import '../services/batch_service.dart';
 import '../services/favorites_store.dart';
@@ -148,114 +149,135 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 520,
-      child: _openingCollection
-          ? const Center(child: CircularProgressIndicator())
-          : _activeCollection != null
-              ? ListenableBuilder(
-                  listenable: widget.favoritesStore,
-                  builder: (BuildContext context, Widget? _) {
-                    final col = _activeCollection!;
-                    return CollectionPage(
-                      key: const Key('media_station_collection'),
-                      detail: col,
-                      requestService: widget.requestService,
-                      batchService: widget.batchService,
-                      showFavoriteButton: col.item.isFavoritable,
-                      isFavorite: widget.favoritesStore.hasItem(col.item),
-                      onToggleFavorite: () => _toggleFavorite(col.item),
-                      onBack: () {
-                        setState(() {
-                          _activeCollection = null;
-                        });
-                      },
-                      onLoadMoreTracks: (List<String> ids) {
-                        return widget.netease.loadTracksByIds(ids);
-                      },
-                    );
-                  },
-                )
-              : Column(
-                  key: const Key('media_station_tabs'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                      child: RoseTabBar(
-                        selectedIndex: _tabIndex,
-                        onChanged: (int index) {
-                          setState(() {
-                            _tabIndex = index;
-                          });
-                        },
-                        items: const <RoseTabItem>[
-                          RoseTabItem(label: '搜索', icon: RoseIcons.search),
-                          RoseTabItem(label: '收藏', icon: RoseIcons.star),
-                          RoseTabItem(label: '链接', icon: RoseIcons.link),
-                        ],
-                      ),
-                    ),
-                    ListenableBuilder(
-                      listenable: widget.batchService,
+    return ListenableBuilder(
+      listenable: MediaStationL10n.notifier,
+      builder: (BuildContext context, Widget? _) {
+        return SizedBox(
+          height: 520,
+          child: _openingCollection
+              ? const Center(child: CircularProgressIndicator())
+              : _activeCollection != null
+                  ? ListenableBuilder(
+                      listenable: widget.favoritesStore,
                       builder: (BuildContext context, Widget? _) {
-                        if (!widget.batchService.isRunning ||
-                            widget.batchService.activeTask == null) {
-                          return const SizedBox.shrink();
-                        }
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: BatchProgressBanner(
-                            task: widget.batchService.activeTask!,
-                            onStop: widget.batchService.cancel,
-                          ),
+                        final col = _activeCollection!;
+                        return CollectionPage(
+                          key: const Key('media_station_collection'),
+                          detail: col,
+                          requestService: widget.requestService,
+                          batchService: widget.batchService,
+                          showFavoriteButton: col.item.isFavoritable,
+                          isFavorite: widget.favoritesStore.hasItem(col.item),
+                          onToggleFavorite: () => _toggleFavorite(col.item),
+                          onBack: () {
+                            setState(() {
+                              _activeCollection = null;
+                            });
+                          },
+                          onLoadMoreTracks: (List<String> ids) {
+                            return widget.netease.loadTracksByIds(ids);
+                          },
                         );
                       },
-                    ),
-                    Expanded(
-                      child: _tabIndex == 0
-                          ? ListenableBuilder(
-                              listenable: widget.favoritesStore,
-                              builder: (BuildContext context, Widget? _) {
-                                final auth = widget.biliAuth;
-                                if (auth == null) {
-                                  return _buildSearchTab(context, false, null);
-                                }
-                                return ListenableBuilder(
-                                  listenable: auth,
+                    )
+                  : Column(
+                      key: const Key('media_station_tabs'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                          child: RoseTabBar(
+                            selectedIndex: _tabIndex,
+                            onChanged: (int index) {
+                              setState(() {
+                                _tabIndex = index;
+                              });
+                            },
+                            items: <RoseTabItem>[
+                              RoseTabItem(
+                                label: MediaStationL10n.t('搜索'),
+                                icon: RoseIcons.search,
+                              ),
+                              RoseTabItem(
+                                label: MediaStationL10n.t('收藏'),
+                                icon: RoseIcons.star,
+                              ),
+                              RoseTabItem(
+                                label: MediaStationL10n.t('链接'),
+                                icon: RoseIcons.link,
+                              ),
+                            ],
+                          ),
+                        ),
+                        ListenableBuilder(
+                          listenable: widget.batchService,
+                          builder: (BuildContext context, Widget? _) {
+                            if (!widget.batchService.isRunning ||
+                                widget.batchService.activeTask == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                              child: BatchProgressBanner(
+                                task: widget.batchService.activeTask!,
+                                onStop: widget.batchService.cancel,
+                              ),
+                            );
+                          },
+                        ),
+                        Expanded(
+                          child: _tabIndex == 0
+                              ? ListenableBuilder(
+                                  listenable: widget.favoritesStore,
                                   builder: (BuildContext context, Widget? _) {
-                                    return _buildSearchTab(
-                                      context,
-                                      auth.isLoggedIn,
-                                      () => _openBilibiliLogin(context),
+                                    final auth = widget.biliAuth;
+                                    if (auth == null) {
+                                      return _buildSearchTab(
+                                        context,
+                                        false,
+                                        null,
+                                      );
+                                    }
+                                    return ListenableBuilder(
+                                      listenable: auth,
+                                      builder:
+                                          (BuildContext context, Widget? _) {
+                                        return _buildSearchTab(
+                                          context,
+                                          auth.isLoggedIn,
+                                          () => _openBilibiliLogin(context),
+                                        );
+                                      },
                                     );
                                   },
-                                );
-                              },
-                            )
-                          : _tabIndex == 1
-                              ? FavoritesTab(
-                                  key: const Key('media_station_tab_favorites'),
-                                  favoritesStore: widget.favoritesStore,
-                                  requestService: widget.requestService,
-                                  onItemPrimaryTap: _handleItemPrimaryTap,
                                 )
-                              : LinkTab(
-                                  key: const Key('media_station_tab_link'),
-                                  resolver: widget.linkResolver,
-                                  requestService: widget.requestService,
-                                  historyStore: widget.historyStore,
-                                  initialLink: _pendingLink,
-                                  onOpenCollection:
-                                      (MediaCollectionDetail detail) {
-                                    setState(() {
-                                      _activeCollection = detail;
-                                    });
-                                  },
-                                ),
+                              : _tabIndex == 1
+                                  ? FavoritesTab(
+                                      key: const Key(
+                                        'media_station_tab_favorites',
+                                      ),
+                                      favoritesStore: widget.favoritesStore,
+                                      requestService: widget.requestService,
+                                      onItemPrimaryTap: _handleItemPrimaryTap,
+                                    )
+                                  : LinkTab(
+                                      key: const Key('media_station_tab_link'),
+                                      resolver: widget.linkResolver,
+                                      requestService: widget.requestService,
+                                      historyStore: widget.historyStore,
+                                      initialLink: _pendingLink,
+                                      onOpenCollection:
+                                          (MediaCollectionDetail detail) {
+                                        setState(() {
+                                          _activeCollection = detail;
+                                        });
+                                      },
+                                    ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+        );
+      },
     );
   }
 
@@ -288,7 +310,7 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     if (auth == null) return;
     await widget.ctx.host.ui.showModal<void>(
       context,
-      title: '登录哔哩哔哩',
+      title: MediaStationL10n.t('登录哔哩哔哩'),
       builder: (BuildContext _) => BilibiliLoginDialog(
         authStore: auth,
         api: widget.bilibili.api,
@@ -300,7 +322,10 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     if (!item.isFavoritable) return;
     final added = widget.favoritesStore.toggle(item);
     widget.ctx.host.ui.toast(
-      added ? '已收藏《${item.title}》' : '已取消收藏《${item.title}》',
+      MediaStationL10n.trf(
+        added ? '已收藏《{title}》' : '已取消收藏《{title}》',
+        <String, String>{'title': item.title},
+      ),
     );
   }
 }

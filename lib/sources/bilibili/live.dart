@@ -1,5 +1,6 @@
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/media_item.dart';
 import 'bilibili_api.dart';
 
@@ -29,18 +30,18 @@ abstract final class BilibiliLiveResolver {
   }) async {
     final roomId = int.tryParse(item.mediaId) ?? 0;
     if (roomId <= 0) {
-      throw const BilibiliApiException('获取直播流失败');
+      throw BilibiliApiException(MediaStationL10n.t('获取直播流失败'));
     }
 
     final info = await api.liveRoomPlayInfo(roomId, qn: qn);
     if (info['is_hidden'] == true ||
         info['is_locked'] == true ||
         info['encrypted'] == true) {
-      throw const BilibiliApiException('直播间当前不可播放');
+      throw BilibiliApiException(MediaStationL10n.t('直播间当前不可播放'));
     }
     final liveStatus = _asInt(info['live_status']) ?? 0;
     if (liveStatus != 1) {
-      throw const BilibiliApiException('直播间尚未开播');
+      throw BilibiliApiException(MediaStationL10n.t('直播间尚未开播'));
     }
 
     final candidates = _extractCandidates(info, fallbackQn: qn);
@@ -90,7 +91,7 @@ abstract final class BilibiliLiveResolver {
       // 继续抛出规范错误
     }
 
-    throw const BilibiliApiException('获取直播流失败');
+    throw BilibiliApiException(MediaStationL10n.t('获取直播流失败'));
   }
 
   static MediaRequest _buildRequest(
@@ -104,8 +105,15 @@ abstract final class BilibiliLiveResolver {
     final safeDuration = liveDurationSec > 0 ? liveDurationSec : 43200;
     return MediaRequest(
       url: url,
-      title: item.title.isNotEmpty ? item.title : '哔哩哔哩直播 $roomId',
-      artist: item.author.isNotEmpty ? item.author : '哔哩哔哩直播',
+      title: item.title.isNotEmpty
+          ? item.title
+          : MediaStationL10n.trf(
+              '哔哩哔哩直播 {roomId}',
+              <String, String>{'roomId': '$roomId'},
+            ),
+      artist: item.author.isNotEmpty
+          ? item.author
+          : MediaStationL10n.t('哔哩哔哩直播'),
       coverUrl: item.coverUrl,
       durationSec: safeDuration.toDouble(),
       originUrl: item.websiteUrl.isNotEmpty

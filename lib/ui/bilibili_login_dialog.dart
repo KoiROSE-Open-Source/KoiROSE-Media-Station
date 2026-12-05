@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../sources/bilibili/bilibili_api.dart';
 import '../sources/bilibili/login.dart';
 
@@ -144,88 +145,95 @@ class _BilibiliLoginDialogState extends State<BilibiliLoginDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = RoseTheme.colorsOf(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                '登录凭据仅保存在本机扩展私有存储，直接发往哔哩哔哩官方接口，不经过任何第三方服务器，也不会出现在“导出设置”中。',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.onSurfaceVariant,
+    return ListenableBuilder(
+      listenable: MediaStationL10n.notifier,
+      builder: (BuildContext context, Widget? _) {
+        final colors = RoseTheme.colorsOf(context);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    MediaStationL10n.t(
+                      '登录凭据仅保存在本机扩展私有存储，直接发往哔哩哔哩官方接口，不经过任何第三方服务器，也不会出现在“导出设置”中。',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: _loadingQr
-                ? const SizedBox(
-                    width: 196,
-                    height: 196,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                : (_qrUrl != null && _qrUrl!.isNotEmpty)
-                    ? RoseQrCode(data: _qrUrl!, size: 196)
-                    : SizedBox(
+              const SizedBox(height: 16),
+              Center(
+                child: _loadingQr
+                    ? const SizedBox(
                         width: 196,
                         height: 196,
-                        child: Center(
-                          child: OutlinedButton(
-                            onPressed: _refreshQr,
-                            child: const Text('重试获取二维码'),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    : (_qrUrl != null && _qrUrl!.isNotEmpty)
+                        ? RoseQrCode(data: _qrUrl!, size: 196)
+                        : SizedBox(
+                            width: 196,
+                            height: 196,
+                            child: Center(
+                              child: OutlinedButton(
+                                onPressed: _refreshQr,
+                                child: Text(MediaStationL10n.t('重试获取二维码')),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              _statusText,
-              style: TextStyle(
-                fontSize: 13,
-                color: colors.onSurfaceVariant,
               ),
-            ),
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  MediaStationL10n.t(_statusText),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: TextButton(
+                  onPressed: _loadingQr ? null : _refreshQr,
+                  child: Text(MediaStationL10n.t('刷新二维码')),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 1, color: colors.outlineVariant),
+              const SizedBox(height: 12),
+              Text(
+                MediaStationL10n.t('或粘贴 Cookie'),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              RoseInlineActionField(
+                controller: _cookieController,
+                hintText: 'SESSDATA=...; bili_jct=...; DedeUserID=...',
+                actionLabel: MediaStationL10n.t('登录'),
+                busy: _submittingCookie,
+                onAction: _submitCookie,
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Center(
-            child: TextButton(
-              onPressed: _loadingQr ? null : _refreshQr,
-              child: const Text('刷新二维码'),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Divider(height: 1, color: colors.outlineVariant),
-          const SizedBox(height: 12),
-          Text(
-            '或粘贴 Cookie',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: colors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          RoseInlineActionField(
-            controller: _cookieController,
-            hintText: 'SESSDATA=...; bili_jct=...; DedeUserID=...',
-            actionLabel: '登录',
-            busy: _submittingCookie,
-            onAction: _submitCookie,
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

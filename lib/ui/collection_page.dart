@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import '../services/batch_service.dart';
 import '../services/request_service.dart';
@@ -166,13 +167,23 @@ class _CollectionPageState extends State<CollectionPage> {
     final item = widget.detail.item;
     final isVideo = item.kind == MediaItemKind.video;
     final kindText = isVideo
-        ? '多 P 视频'
-        : (item.kind == MediaItemKind.album ? '专辑' : '歌单');
+        ? MediaStationL10n.t('多 P 视频')
+        : (item.kind == MediaItemKind.album
+            ? MediaStationL10n.t('专辑')
+            : MediaStationL10n.t('歌单'));
     final totalNum = item.trackCount ??
         (widget.detail.trackIds.isNotEmpty
             ? widget.detail.trackIds.length
             : _tracks.length);
-    final countText = isVideo ? '共 $totalNum P' : '$totalNum 首';
+    final countText = isVideo
+        ? MediaStationL10n.trf(
+            '共 {count} P',
+            <String, String>{'count': '$totalNum'},
+          )
+        : MediaStationL10n.trf(
+            '{count} 首',
+            <String, String>{'count': '$totalNum'},
+          );
     final metaParts = <String>[kindText];
     if (item.author.isNotEmpty) metaParts.add(item.author);
     metaParts.add(countText);
@@ -189,7 +200,7 @@ class _CollectionPageState extends State<CollectionPage> {
           child: Row(
             children: <Widget>[
               Tooltip(
-                message: '返回搜索结果',
+                message: MediaStationL10n.t('返回搜索结果'),
                 child: SizedBox(
                   width: 40,
                   height: 40,
@@ -266,7 +277,9 @@ class _CollectionPageState extends State<CollectionPage> {
               ),
               if (widget.showFavoriteButton && widget.onToggleFavorite != null)
                 Tooltip(
-                  message: widget.isFavorite ? '取消收藏' : '收藏',
+                  message: widget.isFavorite
+                      ? MediaStationL10n.t('取消收藏')
+                      : MediaStationL10n.t('收藏'),
                   child: IconButton(
                     icon: Icon(
                       widget.isFavorite ? RoseIcons.star : RoseIcons.starBorder,
@@ -314,7 +327,12 @@ class _CollectionPageState extends State<CollectionPage> {
                             : TextButton(
                                 onPressed: _loadMore,
                                 child: Text(
-                                  '加载更多（剩余 ${remaining.length} 首）',
+                                  MediaStationL10n.trf(
+                                    '加载更多（剩余 {count} 首）',
+                                    <String, String>{
+                                      'count': '${remaining.length}',
+                                    },
+                                  ),
                                 ),
                               ),
                       ),
@@ -353,7 +371,10 @@ class _CollectionPageState extends State<CollectionPage> {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      '已选 $selectedCount 首',
+                      MediaStationL10n.trf(
+                        '已选 {count} 首',
+                        <String, String>{'count': '$selectedCount'},
+                      ),
                       style: TextStyle(
                         fontSize: 13,
                         color: colors.onSurfaceVariant,
@@ -362,7 +383,11 @@ class _CollectionPageState extends State<CollectionPage> {
                   ),
                   TextButton(
                     onPressed: _playableTracks.isEmpty ? null : _toggleSelectAll,
-                    child: Text(allSelected ? '取消全选' : '全选'),
+                    child: Text(
+                      allSelected
+                          ? MediaStationL10n.t('取消全选')
+                          : MediaStationL10n.t('全选'),
+                    ),
                   ),
                   const SizedBox(width: 4),
                   _OrderToggle(
@@ -376,7 +401,7 @@ class _CollectionPageState extends State<CollectionPage> {
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: selectedCount == 0 ? null : _startSelected,
-                    child: const Text('点播所选'),
+                    child: Text(MediaStationL10n.t('点播所选')),
                   ),
                 ],
               ),
@@ -440,7 +465,7 @@ class BatchProgressBanner extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: onStop,
-                  child: const Text('停止'),
+                  child: Text(MediaStationL10n.t('停止')),
                 ),
               ],
             ),
@@ -450,7 +475,7 @@ class BatchProgressBanner extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '可以关闭窗口，点播会在后台继续。',
+              MediaStationL10n.t('可以关闭窗口，点播会在后台继续。'),
               style: TextStyle(
                 fontSize: 12,
                 color: colors.onSurfaceVariant,
@@ -512,7 +537,7 @@ class _SelectableTrackRow extends StatelessWidget {
                     vertical: 2,
                   ),
                   child: Text(
-                    '无版权',
+                    MediaStationL10n.t('无版权'),
                     style: TextStyle(
                       fontSize: 11,
                       color: colors.onSurfaceVariant,
@@ -572,12 +597,12 @@ class _OrderToggle extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             _OrderOption(
-              label: '顺序',
+              label: MediaStationL10n.t('顺序'),
               selected: !shuffle,
               onTap: () => onChanged(false),
             ),
             _OrderOption(
-              label: '乱序',
+              label: MediaStationL10n.t('乱序'),
               selected: shuffle,
               onTap: () => onChanged(true),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import '../services/request_service.dart';
 
@@ -42,9 +43,19 @@ class MediaResultRow extends StatelessWidget {
     final durText = formatDurationSec(item.durationSec);
     if (durText.isNotEmpty) subtitleParts.add(durText);
     if (item.trackCount != null && item.trackCount! > 0) {
-      subtitleParts.add('${item.trackCount} 首');
+      subtitleParts.add(
+        MediaStationL10n.trf(
+          '{count} 首',
+          <String, String>{'count': '${item.trackCount}'},
+        ),
+      );
     } else if (item.pageCount != null && item.pageCount! > 1) {
-      subtitleParts.add('共 ${item.pageCount}P');
+      subtitleParts.add(
+        MediaStationL10n.trf(
+          '共 {count}P',
+          <String, String>{'count': '${item.pageCount}'},
+        ),
+      );
     }
     final subtitleText = subtitleParts.join(' · ');
 
@@ -149,7 +160,9 @@ class MediaResultRow extends StatelessWidget {
                   item.isFavoritable &&
                   onToggleFavorite != null) ...<Widget>[
                 Tooltip(
-                  message: isFavorite ? '取消收藏' : '收藏',
+                  message: isFavorite
+                      ? MediaStationL10n.t('取消收藏')
+                      : MediaStationL10n.t('收藏'),
                   child: IconButton(
                     icon: Icon(
                       isFavorite ? RoseIcons.star : RoseIcons.starBorder,
@@ -191,7 +204,7 @@ class MediaResultRow extends StatelessWidget {
         item.pageNumber == null) {
       return OutlinedButton(
         onPressed: onPrimaryTap,
-        child: const Text('选集'),
+        child: Text(MediaStationL10n.t('选集')),
       );
     }
 
@@ -199,7 +212,10 @@ class MediaResultRow extends StatelessWidget {
     if (item.kind == MediaItemKind.playlist ||
         item.kind == MediaItemKind.album) {
       return Tooltip(
-        message: '打开${item.title}',
+        message: MediaStationL10n.trf(
+          '打开{title}',
+          <String, String>{'title': item.title},
+        ),
         child: SizedBox(
           width: 40,
           height: 40,
@@ -224,7 +240,10 @@ class MediaResultRow extends StatelessWidget {
     // 可直接点播条目：40px 实心圆形点播按钮
     final isErr = requestStatus == RequestStatus.error;
     return Tooltip(
-      message: '点播${item.title}',
+      message: MediaStationL10n.trf(
+        '点播{title}',
+        <String, String>{'title': item.title},
+      ),
       child: SizedBox(
         width: 40,
         height: 40,
@@ -247,10 +266,12 @@ class MediaResultRow extends StatelessWidget {
   }
 
   static String _kindLabel(String kind) {
-    if (kind == MediaItemKind.playlist) return '歌单';
-    if (kind == MediaItemKind.album) return '专辑';
-    if (kind == MediaItemKind.video || kind == MediaItemKind.mv) return '视频';
-    if (kind == MediaItemKind.live) return '直播';
-    return '单曲';
+    if (kind == MediaItemKind.playlist) return MediaStationL10n.t('歌单');
+    if (kind == MediaItemKind.album) return MediaStationL10n.t('专辑');
+    if (kind == MediaItemKind.video || kind == MediaItemKind.mv) {
+      return MediaStationL10n.t('视频');
+    }
+    if (kind == MediaItemKind.live) return MediaStationL10n.t('直播');
+    return MediaStationL10n.t('单曲');
   }
 }

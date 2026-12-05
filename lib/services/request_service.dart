@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
@@ -86,7 +87,9 @@ class RequestService extends ChangeNotifier {
     final check = host.media.canRequest;
     if (check.allowed != true) {
       final reason = (check.reason ?? '').toString().trim();
-      host.ui.toast(reason.isEmpty ? '当前无法点播' : reason);
+      host.ui.toast(
+        reason.isEmpty ? MediaStationL10n.t('当前无法点播') : reason,
+      );
       return false;
     }
 
@@ -131,7 +134,12 @@ class RequestService extends ChangeNotifier {
           announce: announce,
         );
       } else {
-        throw StateError('不支持的数据源：${item.source}');
+        throw StateError(
+          MediaStationL10n.trf(
+            '不支持的数据源：{source}',
+            <String, String>{'source': item.source},
+          ),
+        );
       }
 
       await host.media.request(req);
@@ -157,7 +165,12 @@ class RequestService extends ChangeNotifier {
       _states[trackKey] = RequestStatus.idle;
       notifyListeners();
       if (showSuccessToast) {
-        host.ui.toast('已点播《${req.title}》');
+        host.ui.toast(
+          MediaStationL10n.trf(
+            '已点播《{title}》',
+            <String, String>{'title': req.title},
+          ),
+        );
       }
       return true;
     } catch (error) {

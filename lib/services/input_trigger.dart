@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../sources/link_resolver.dart';
 import 'request_service.dart';
 
@@ -147,7 +148,7 @@ class InputTriggerService {
     try {
       final resolved = await resolver.resolve(target);
       if (resolved.isCollection) {
-        host.ui.toast('该链接是歌单或多 P 视频，请打开点播影音选择');
+        host.ui.toast(MediaStationL10n.t('该链接是歌单或多 P 视频，请打开点播影音选择'));
         return;
       }
       if (resolved.item != null) {
@@ -156,7 +157,7 @@ class InputTriggerService {
           prebuiltRequest: resolved.directRequest,
         );
       } else {
-        host.ui.toast('未识别出可点播的条目');
+        host.ui.toast(MediaStationL10n.t('未识别出可点播的条目'));
       }
     } catch (e) {
       host.ui.toast(e.toString());

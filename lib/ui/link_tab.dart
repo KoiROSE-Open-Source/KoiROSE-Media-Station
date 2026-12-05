@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:rose_ext/rose_ext.dart';
 import 'package:rose_ext/ui.dart';
 
+import '../l10n.dart';
 import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../services/history_store.dart';
@@ -96,8 +97,9 @@ class _LinkTabState extends State<LinkTab> {
     } catch (e) {
       if (!mounted || seq != _resolveSeq) return;
       final rawMsg = e.toString();
-      final msg = rawMsg == '暂不支持这个网站的链接'
-          ? '暂不支持这个网站的链接。支持网易云、哔哩哔哩与媒体直链'
+      final msg = (rawMsg == '暂不支持这个网站的链接' ||
+              rawMsg == MediaStationL10n.t('暂不支持这个网站的链接'))
+          ? MediaStationL10n.t('暂不支持这个网站的链接。支持网易云、哔哩哔哩与媒体直链')
           : rawMsg;
       setState(() {
         _resolving = false;
@@ -159,8 +161,9 @@ class _LinkTabState extends State<LinkTab> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: RoseInlineActionField(
             controller: _urlController,
-            hintText: '粘贴网易云、哔哩哔哩链接或媒体直链',
-            actionLabel: '识别',
+            autofocus: true,
+            hintText: MediaStationL10n.t('粘贴网易云、哔哩哔哩链接或媒体直链'),
+            actionLabel: MediaStationL10n.t('识别'),
             busy: _resolving,
             onAction: () => _resolve(_urlController.text),
           ),
@@ -189,7 +192,9 @@ class _LinkTabState extends State<LinkTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Text(
-            '支持：网易云单曲、歌单、专辑、MV；哔哩哔哩视频与直播；mp3、mp4、m3u8 等直链。',
+            MediaStationL10n.t(
+              '支持：网易云单曲、歌单、专辑、MV；哔哩哔哩视频与直播；mp3、mp4、m3u8 等直链。',
+            ),
             style: TextStyle(
               fontSize: 12,
               color: colors.onSurfaceVariant,
@@ -207,7 +212,7 @@ class _LinkTabState extends State<LinkTab> {
               ),
               const SizedBox(width: 6),
               Text(
-                '最近点播',
+                MediaStationL10n.t('最近点播'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -225,9 +230,9 @@ class _LinkTabState extends State<LinkTab> {
               builder: (BuildContext context, Widget? _) {
                 final entries = widget.historyStore.entries;
                 if (entries.isEmpty) {
-                  return const RoseEmptyState(
+                  return RoseEmptyState(
                     icon: RoseIcons.history,
-                    title: '点播过的内容会出现在这里',
+                    title: MediaStationL10n.t('点播过的内容会出现在这里'),
                   );
                 }
                 return DecoratedBox(
@@ -287,7 +292,10 @@ class _LinkTabState extends State<LinkTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          '已识别 · ${resolved.label}',
+                          MediaStationL10n.trf(
+                            '已识别 · {label}',
+                            <String, String>{'label': resolved.label},
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -323,7 +331,11 @@ class _LinkTabState extends State<LinkTab> {
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: _submitResolved,
-                    child: Text(resolved.isCollection ? '查看列表' : '点播'),
+                    child: Text(
+                      resolved.isCollection
+                          ? MediaStationL10n.t('查看列表')
+                          : MediaStationL10n.t('点播'),
+                    ),
                   ),
                 ],
               ),
@@ -332,7 +344,7 @@ class _LinkTabState extends State<LinkTab> {
                 Row(
                   children: <Widget>[
                     Text(
-                      '时长（秒）：',
+                      MediaStationL10n.t('时长（秒）：'),
                       style: TextStyle(
                         fontSize: 12,
                         color: colors.onSurfaceVariant,
@@ -374,10 +386,12 @@ class _HistoryRow extends StatelessWidget {
         entry.kind == MediaItemKind.mv ||
         entry.kind == MediaItemKind.live;
     final sourceName = entry.source == MediaSourceId.netease
-        ? '网易云'
+        ? MediaStationL10n.t('网易云')
         : (entry.source == MediaSourceId.bilibili
-            ? '哔哩哔哩'
-            : (entry.source == MediaSourceId.radio ? '电台' : '直链'));
+            ? MediaStationL10n.t('哔哩哔哩')
+            : (entry.source == MediaSourceId.radio
+                ? MediaStationL10n.t('电台')
+                : MediaStationL10n.t('直链')));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -429,7 +443,10 @@ class _HistoryRow extends StatelessWidget {
                 ),
               ),
               Tooltip(
-                message: '再次点播${entry.title}',
+                message: MediaStationL10n.trf(
+                  '再次点播{title}',
+                  <String, String>{'title': entry.title},
+                ),
                 child: IconButton(
                   icon: Icon(
                     RoseIcons.playArrow,

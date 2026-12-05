@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import 'l10n.dart';
 import 'services/batch_service.dart';
 import 'services/favorites_store.dart';
 import 'services/history_store.dart';
@@ -34,12 +35,37 @@ class MediaStationPlugin implements RosePlugin {
   PluginManifest get manifest => const PluginManifest(
         id: 'imw.media-station',
         name: '点歌台',
-        version: '1.2.0',
+        version: '1.2.1',
         api: '^1.0.0',
       );
 
   @override
   void activate(RoseContext ctx) {
+    MediaStationL10n.attach(ctx.host.i18n);
+
+    // 向宿主贡献三语语言包（清单、命令、设置与界面文案）
+    ctx.slots.add(
+      Slots.locales,
+      LocalePackContribution(
+        localeCode: 'zh_CN',
+        strings: MediaStationL10n.buildHostPackZhCn(),
+      ),
+    );
+    ctx.slots.add(
+      Slots.locales,
+      LocalePackContribution(
+        localeCode: 'zh_TW',
+        strings: MediaStationL10n.buildHostPackZhTw(),
+      ),
+    );
+    ctx.slots.add(
+      Slots.locales,
+      LocalePackContribution(
+        localeCode: 'en_US',
+        strings: MediaStationL10n.buildHostPackEnUs(),
+      ),
+    );
+
     final neteaseApi = NeteaseApi(
       net: ctx.host.net,
       crypto: ctx.host.crypto,
@@ -120,6 +146,7 @@ class MediaStationPlugin implements RosePlugin {
 
     Disposable? loopCmdReg;
     Disposable? shuffleCmdReg;
+    final staticCmdRegs = <Disposable>[];
     final loopController = LoopController(
       host: ctx.host,
       lastSelfRequestProvider: () => requestService.lastSelfRequest,
@@ -153,8 +180,10 @@ class MediaStationPlugin implements RosePlugin {
         Slots.paletteCommands,
         RoseCommand(
           id: 'toggle_loop',
-          title: enabled ? '关闭单曲循环' : '单曲循环',
-          subtitle: '点歌台',
+          title: enabled
+              ? MediaStationL10n.t('关闭单曲循环')
+              : MediaStationL10n.t('单曲循环'),
+          subtitle: MediaStationL10n.t('点歌台'),
           icon: RoseIcons.musicNote,
           run: (RoseCommandContext _) async {
             await loopController.setEnabled(!loopController.enabled);
@@ -169,8 +198,10 @@ class MediaStationPlugin implements RosePlugin {
         Slots.paletteCommands,
         RoseCommand(
           id: 'toggle_shuffle',
-          title: enabled ? '关闭收藏随机' : '收藏随机',
-          subtitle: '点歌台',
+          title: enabled
+              ? MediaStationL10n.t('关闭收藏随机')
+              : MediaStationL10n.t('收藏随机'),
+          subtitle: MediaStationL10n.t('点歌台'),
           icon: RoseIcons.star,
           run: (RoseCommandContext _) async {
             await shuffleController.setEnabled(!shuffleController.enabled);
@@ -277,12 +308,251 @@ class MediaStationPlugin implements RosePlugin {
       // 低版本权限集合未授予 message.intercept 时跳过输入触发管线注册。
     }
 
+    void disposeStaticCommands() {
+      for (var i = 0; i < staticCmdRegs.length; i++) {
+        staticCmdRegs[i].dispose();
+      }
+      staticCmdRegs.clear();
+    }
+
+    void registerStaticCommands() {
+      disposeStaticCommands();
+
+      // 2. 命令面板：点播剪贴板里的链接
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'request_clipboard',
+            title: MediaStationL10n.t('点播剪贴板里的链接'),
+            subtitle: MediaStationL10n.t('点歌台'),
+            icon: RoseIcons.link,
+            run: (RoseCommandContext c) async {
+              await requestClipboardLink(
+                host: ctx.host,
+                resolver: linkResolver,
+                requestService: requestService,
+              );
+            },
+          ),
+        ),
+      );
+
+      // 3. 设置页“项目主页”动作命令
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'open_homepage',
+            title: MediaStationL10n.t('打开点歌台项目主页'),
+            icon: RoseIcons.info,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext _) async {
+              await ctx.host.ui.openUrl(Uri.parse(homepageUrl));
+            },
+          ),
+        ),
+      );
+
+      // 4. 设置页“哔哩哔哩账号”动作命令（登录 / 退出登录）
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'bili_account',
+            title: MediaStationL10n.t('哔哩哔哩账号'),
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              if (biliAuth.isLoggedIn) {
+                final ok = await ctx.host.ui.confirm(
+                  c.context,
+                  title: MediaStationL10n.t('退出哔哩哔哩账号'),
+                  message: MediaStationL10n.t('退出后将清除本机保存的哔哩哔哩登录凭据。'),
+                  confirmLabel: MediaStationL10n.t('退出登录'),
+                  destructive: true,
+                );
+                if (ok) {
+                  await biliAuth.logout(api: biliApi);
+                }
+                return;
+              }
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: MediaStationL10n.t('登录哔哩哔哩'),
+                builder: (BuildContext _) => BilibiliLoginDialog(
+                  authStore: biliAuth,
+                  api: biliApi,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      // 5. 设置页“随机范围”动作命令
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'shuffle_range',
+            title: MediaStationL10n.t('选择收藏随机范围'),
+            icon: RoseIcons.star,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              await favoritesStore.ensureLoaded();
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: MediaStationL10n.t('随机范围'),
+                builder: (BuildContext _) => ShuffleRangeDialog(
+                  favoritesStore: favoritesStore,
+                  shuffleController: shuffleController,
+                  netease: netease,
+                  bilibili: bilibili,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      // 6. 设置页云端同步动作命令
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'sync_toggle',
+            title: MediaStationL10n.t('云端同步'),
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              if (syncManager.enabled) {
+                final ok = await ctx.host.ui.confirm(
+                  c.context,
+                  title: MediaStationL10n.t('关闭云端同步'),
+                  message: MediaStationL10n.t('关闭后将停止自动上传与拉取，本机收藏不受影响。'),
+                  confirmLabel: MediaStationL10n.t('关闭同步'),
+                );
+                if (ok) {
+                  await syncManager.disableSync();
+                }
+                return;
+              }
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: MediaStationL10n.t('开启云端同步'),
+                builder: (BuildContext _) => SyncSetupDialog(
+                  syncManager: syncManager,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'sync_now',
+            title: MediaStationL10n.t('立即同步'),
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext _) async {
+              if (!syncManager.enabled) {
+                ctx.host.ui.toast(MediaStationL10n.t('尚未开启云端同步'));
+                return;
+              }
+              await syncManager.syncNow(silent: false);
+            },
+          ),
+        ),
+      );
+
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'sync_clear',
+            title: MediaStationL10n.t('清空云端'),
+            icon: RoseIcons.warning,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              final ok = await ctx.host.ui.confirm(
+                c.context,
+                title: MediaStationL10n.t('清空云端收藏'),
+                message: MediaStationL10n.t('确定删除云端保存的加密收藏快照吗？此操作无法撤销。'),
+                confirmLabel: MediaStationL10n.t('清空云端'),
+                destructive: true,
+              );
+              if (!ok) return;
+              try {
+                await syncManager.clearCloud();
+              } catch (e) {
+                ctx.host.ui.toast(e.toString());
+              }
+            },
+          ),
+        ),
+      );
+
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'sync_forget',
+            title: MediaStationL10n.t('忘记本机密钥'),
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              final ok = await ctx.host.ui.confirm(
+                c.context,
+                title: MediaStationL10n.t('忘记本机密钥'),
+                message: MediaStationL10n.t(
+                  '将删除应用数据目录中保存的本机同步密钥并关闭同步，云端数据不受影响。',
+                ),
+                confirmLabel: MediaStationL10n.t('忘记密钥'),
+                destructive: true,
+              );
+              if (ok) {
+                await syncManager.forgetLocalKey();
+              }
+            },
+          ),
+        ),
+      );
+
+      // 7. 设置页“网络电台”动作命令
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'open_radio',
+            title: MediaStationL10n.t('选择网络电台'),
+            icon: RoseIcons.musicNote,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: MediaStationL10n.t('选择电台'),
+                builder: (BuildContext _) => RadioPickerDialog(
+                  radioSource: radioSource,
+                  requestService: requestService,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    }
+
     ctx.own(
       Disposable.from(() {
         favoritesStore.onLocalMutated = null;
         favoritesStore.removeListener(onFavoritesChanged);
         loopCmdReg?.dispose();
         shuffleCmdReg?.dispose();
+        disposeStaticCommands();
         syncManager.dispose();
         loopController.dispose();
         shuffleController.dispose();
@@ -292,6 +562,7 @@ class MediaStationPlugin implements RosePlugin {
         favoritesStore.dispose();
         requestService.dispose();
         historyStore.dispose();
+        MediaStationL10n.detach();
       }),
     );
 
@@ -312,212 +583,18 @@ class MediaStationPlugin implements RosePlugin {
       ),
     );
 
-    // 2. 命令面板：点播剪贴板里的链接
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'request_clipboard',
-        title: '点播剪贴板里的链接',
-        subtitle: '点歌台',
-        icon: RoseIcons.link,
-        run: (RoseCommandContext c) async {
-          await requestClipboardLink(
-            host: ctx.host,
-            resolver: linkResolver,
-            requestService: requestService,
-          );
-        },
-      ),
-    );
+    registerStaticCommands();
 
-    // 3. 设置页“项目主页”动作命令
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'open_homepage',
-        title: '打开点歌台项目主页',
-        icon: RoseIcons.info,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext _) async {
-          await ctx.host.ui.openUrl(Uri.parse(homepageUrl));
-        },
-      ),
-    );
-
-    // 4. 设置页“哔哩哔哩账号”动作命令（登录 / 退出登录）
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'bili_account',
-        title: '哔哩哔哩账号',
-        icon: RoseIcons.settings,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          if (biliAuth.isLoggedIn) {
-            final ok = await ctx.host.ui.confirm(
-              c.context,
-              title: '退出哔哩哔哩账号',
-              message: '退出后将清除本机保存的哔哩哔哩登录凭据。',
-              confirmLabel: '退出登录',
-              destructive: true,
-            );
-            if (ok) {
-              await biliAuth.logout(api: biliApi);
-            }
-            return;
-          }
-          await ctx.host.ui.showModal<void>(
-            c.context,
-            title: '登录哔哩哔哩',
-            builder: (BuildContext _) => BilibiliLoginDialog(
-              authStore: biliAuth,
-              api: biliApi,
-            ),
-          );
-        },
-      ),
-    );
-
-    // 5. 设置页“随机范围”动作命令
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'shuffle_range',
-        title: '选择收藏随机范围',
-        icon: RoseIcons.star,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          await favoritesStore.ensureLoaded();
-          await ctx.host.ui.showModal<void>(
-            c.context,
-            title: '随机范围',
-            builder: (BuildContext _) => ShuffleRangeDialog(
-              favoritesStore: favoritesStore,
-              shuffleController: shuffleController,
-              netease: netease,
-              bilibili: bilibili,
-            ),
-          );
-        },
-      ),
-    );
-
-    // 6. 设置页云端同步动作命令
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'sync_toggle',
-        title: '云端同步',
-        icon: RoseIcons.settings,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          if (syncManager.enabled) {
-            final ok = await ctx.host.ui.confirm(
-              c.context,
-              title: '关闭云端同步',
-              message: '关闭后将停止自动上传与拉取，本机收藏不受影响。',
-              confirmLabel: '关闭同步',
-            );
-            if (ok) {
-              await syncManager.disableSync();
-            }
-            return;
-          }
-          await ctx.host.ui.showModal<void>(
-            c.context,
-            title: '开启云端同步',
-            builder: (BuildContext _) => SyncSetupDialog(
-              syncManager: syncManager,
-            ),
-          );
-        },
-      ),
-    );
-
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'sync_now',
-        title: '立即同步',
-        icon: RoseIcons.settings,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext _) async {
-          if (!syncManager.enabled) {
-            ctx.host.ui.toast('尚未开启云端同步');
-            return;
-          }
-          await syncManager.syncNow(silent: false);
-        },
-      ),
-    );
-
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'sync_clear',
-        title: '清空云端',
-        icon: RoseIcons.warning,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          final ok = await ctx.host.ui.confirm(
-            c.context,
-            title: '清空云端收藏',
-            message: '确定删除云端保存的加密收藏快照吗？此操作无法撤销。',
-            confirmLabel: '清空云端',
-            destructive: true,
-          );
-          if (!ok) return;
-          try {
-            await syncManager.clearCloud();
-          } catch (e) {
-            ctx.host.ui.toast(e.toString());
-          }
-        },
-      ),
-    );
-
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'sync_forget',
-        title: '忘记本机密钥',
-        icon: RoseIcons.settings,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          final ok = await ctx.host.ui.confirm(
-            c.context,
-            title: '忘记本机密钥',
-            message: '将删除应用数据目录中保存的本机同步密钥并关闭同步，云端数据不受影响。',
-            confirmLabel: '忘记密钥',
-            destructive: true,
-          );
-          if (ok) {
-            await syncManager.forgetLocalKey();
-          }
-        },
-      ),
-    );
-
-    // 7. 设置页“网络电台”动作命令
-    ctx.slots.add(
-      Slots.paletteCommands,
-      RoseCommand(
-        id: 'open_radio',
-        title: '选择网络电台',
-        icon: RoseIcons.musicNote,
-        when: (RoseCommandContext _) => false,
-        run: (RoseCommandContext c) async {
-          await ctx.host.ui.showModal<void>(
-            c.context,
-            title: '选择电台',
-            builder: (BuildContext _) => RadioPickerDialog(
-              radioSource: radioSource,
-              requestService: requestService,
-            ),
-          );
-        },
-      ),
-    );
+    // 语言切换时实时刷新动态设置副标题、命令标题及打开中的界面
+    ctx.listen(ctx.host.i18n.changes, (String code) {
+      MediaStationL10n.updateLocale(code);
+      biliAuth.syncSettingsDescription();
+      shuffleController.syncRangeDescription();
+      syncManager.syncSettingsDescription();
+      registerLoopCommand(loopController.enabled);
+      registerShuffleCommand(shuffleController.enabled);
+      registerStaticCommands();
+    });
   }
 
   /// 读取剪贴板中的文本，识别受支持的链接并立即点播。
@@ -528,14 +605,16 @@ class MediaStationPlugin implements RosePlugin {
   }) async {
     final text = (await host.ui.readClipboardText() ?? '').trim();
     if (text.isEmpty) {
-      host.ui.toast('剪贴板里没有可点播的链接');
+      host.ui.toast(MediaStationL10n.tr(host.i18n, '剪贴板里没有可点播的链接'));
       return false;
     }
 
     try {
       final resolved = await resolver.resolve(text);
       if (resolved.isCollection) {
-        host.ui.toast('剪贴板里是歌单或多 P 链接，请打开点播影音查看列表');
+        host.ui.toast(
+          MediaStationL10n.tr(host.i18n, '剪贴板里是歌单或多 P 链接，请打开点播影音查看列表'),
+        );
         return false;
       }
       if (resolved.item != null) {
@@ -544,7 +623,7 @@ class MediaStationPlugin implements RosePlugin {
           prebuiltRequest: resolved.directRequest,
         );
       }
-      host.ui.toast('未识别出可点播的条目');
+      host.ui.toast(MediaStationL10n.tr(host.i18n, '未识别出可点播的条目'));
       return false;
     } catch (e) {
       host.ui.toast(e.toString());

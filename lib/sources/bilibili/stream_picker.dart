@@ -1,5 +1,6 @@
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import 'bilibili_api.dart';
 
 /// 哔哩哔哩视频流获取格式常量（与设置 `biliStreamFormat` 一致）。
@@ -61,7 +62,7 @@ abstract final class BilibiliStreamPicker {
 
     // 2. DASH：视频取 id == qn && codecid == 13，否则取 codecid 为 13 或 7 的首个
     if (data.dashVideos.isEmpty || data.dashAudios.isEmpty) {
-      throw const BilibiliApiException('获取视频流失败，可能是付费内容');
+      throw BilibiliApiException(MediaStationL10n.t('获取视频流失败，可能是付费内容'));
     }
 
     final videoCandidates = _rankDashVideos(data.dashVideos, qn);

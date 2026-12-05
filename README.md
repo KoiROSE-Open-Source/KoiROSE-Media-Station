@@ -9,6 +9,7 @@
 - **收藏、批量点播与续播控制**：支持本地收藏夹、云端加密同步、批量顺序点播、单曲循环与收藏随机播放。
 - **B 站登录与清晰度选择**：支持扫码 / Cookie 登录 B 站以获取更高音画质与个人收藏。
 - **歌词与点播播报**：可自由配置网易云歌词（关闭 / 原文 / 翻译 / 双语）及点播播报方式（卡片 / 静默 / 批量总结）。
+- **三语支持与沙箱适配**：内置简体中文 / 繁體中文 / English 三语清单与界面文案，完整声明 `ui.decorate` 及封面图域名白名单（`*.music.126.net`、`*.hdslb.com`），打开对话框自动聚焦输入框。
 
 ## 安装方式
 
@@ -30,7 +31,7 @@ flutter test
 
 ```bash
 # 在 KoiROSE 仓库根目录下执行
-dart run tool/rosex.dart build /path/to/KoiROSE-Media-Station -o imw.media-station-1.2.0.rosex
+dart run tool/rosex.dart build /path/to/KoiROSE-Media-Station -o imw.media-station-1.2.1.rosex
 ```
 
 ## 致谢

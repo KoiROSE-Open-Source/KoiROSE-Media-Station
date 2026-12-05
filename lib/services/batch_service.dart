@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
@@ -45,11 +46,36 @@ class BatchTaskState {
       phase == BatchPhase.preparing || phase == BatchPhase.running;
 
   String get headlineText {
-    if (phase == BatchPhase.preparing) return '正在准备《$title》';
-    if (phase == BatchPhase.running) return '正在点播《$title》';
-    if (phase == BatchPhase.completed) return '已点播完《$title》';
-    if (phase == BatchPhase.stopped) return '已停止《$title》';
-    if (phase == BatchPhase.failed) return '点播失败《$title》';
+    if (phase == BatchPhase.preparing) {
+      return MediaStationL10n.trf(
+        '正在准备《{title}》',
+        <String, String>{'title': title},
+      );
+    }
+    if (phase == BatchPhase.running) {
+      return MediaStationL10n.trf(
+        '正在点播《{title}》',
+        <String, String>{'title': title},
+      );
+    }
+    if (phase == BatchPhase.completed) {
+      return MediaStationL10n.trf(
+        '已点播完《{title}》',
+        <String, String>{'title': title},
+      );
+    }
+    if (phase == BatchPhase.stopped) {
+      return MediaStationL10n.trf(
+        '已停止《{title}》',
+        <String, String>{'title': title},
+      );
+    }
+    if (phase == BatchPhase.failed) {
+      return MediaStationL10n.trf(
+        '点播失败《{title}》',
+        <String, String>{'title': title},
+      );
+    }
     return '';
   }
 
@@ -139,7 +165,13 @@ class BatchService extends ChangeNotifier {
     required bool allPlayableSelected,
   }) {
     if (allPlayableSelected) return collectionTitle;
-    return '$collectionTitle·所选 $selectedCount 首';
+    return MediaStationL10n.trf(
+      '{title}·所选 {count} 首',
+      <String, String>{
+        'title': collectionTitle,
+        'count': '$selectedCount',
+      },
+    );
   }
 
   /// 清洗总结消息里的标题与简介：去掉 HTML 标签与换行，并转义 `*`、`_`、反引号。
@@ -172,7 +204,13 @@ class BatchService extends ChangeNotifier {
     final safeDesc = sanitizeSummaryText(description, maxChars: 119);
     final lines = <String>[
       r'\\\*',
-      '🎵 已提交点播 **《$safeTitle》**，共 **$total** 项',
+      MediaStationL10n.trf(
+        '🎵 已提交点播 **《{title}》**，共 **{total}** 项',
+        <String, String>{
+          'title': safeTitle,
+          'total': '$total',
+        },
+      ),
     ];
     if (safeDesc.isNotEmpty) {
       lines.add('> $safeDesc');
@@ -189,12 +227,29 @@ class BatchService extends ChangeNotifier {
   }) {
     final safeTitle = sanitizeSummaryText(title);
     if (sent <= 0) {
-      return '🎵 《$safeTitle》已取消，未提交曲目';
+      return MediaStationL10n.trf(
+        '🎵 《{title}》已取消，未提交曲目',
+        <String, String>{'title': safeTitle},
+      );
     }
     if (stoppedByUser) {
-      return '🎵 《$safeTitle》已停止，实际提交 **$sent** / $total 项';
+      return MediaStationL10n.trf(
+        '🎵 《{title}》已停止，实际提交 **{sent}** / {total} 项',
+        <String, String>{
+          'title': safeTitle,
+          'sent': '$sent',
+          'total': '$total',
+        },
+      );
     }
-    return '🎵 《$safeTitle》因错误中断，实际提交 **$sent** / $total 项';
+    return MediaStationL10n.trf(
+      '🎵 《{title}》因错误中断，实际提交 **{sent}** / {total} 项',
+      <String, String>{
+        'title': safeTitle,
+        'sent': '$sent',
+        'total': '$total',
+      },
+    );
   }
 
   /// 启动一个集合的批量点播任务。
@@ -219,9 +274,9 @@ class BatchService extends ChangeNotifier {
     // 去重检查
     if (_active != null && _active!.isActive) {
       if (_active!.collectionKey == collectionKey) {
-        host.ui.toast('这张歌单正在点播中');
+        host.ui.toast(MediaStationL10n.t('这张歌单正在点播中'));
       } else {
-        host.ui.toast('已有批量任务正在进行，请先停止');
+        host.ui.toast(MediaStationL10n.t('已有批量任务正在进行，请先停止'));
       }
       return false;
     }
@@ -230,7 +285,9 @@ class BatchService extends ChangeNotifier {
     final check = host.media.canRequest;
     if (check.allowed != true) {
       final reason = (check.reason ?? '').toString().trim();
-      host.ui.toast(reason.isEmpty ? '当前无法点播' : reason);
+      host.ui.toast(
+        reason.isEmpty ? MediaStationL10n.t('当前无法点播') : reason,
+      );
       return false;
     }
 
@@ -296,7 +353,8 @@ class BatchService extends ChangeNotifier {
           return req;
         } catch (e) {
           if (e is NoCopyrightTrackException ||
-              e.toString().contains('无版权')) {
+              e.toString().contains('无版权') ||
+              e.toString().contains('無版權')) {
             skippedCount++;
             _updateActive(skipped: skippedCount);
             return null;
@@ -361,13 +419,22 @@ class BatchService extends ChangeNotifier {
     String toastMsg;
     if (_stopRequested) {
       finalPhase = BatchPhase.stopped;
-      toastMsg = '已停止《$taskTitle》';
+      toastMsg = MediaStationL10n.trf(
+        '已停止《{title}》',
+        <String, String>{'title': taskTitle},
+      );
     } else if (err != null) {
       finalPhase = BatchPhase.failed;
-      toastMsg = '点播失败《$taskTitle》';
+      toastMsg = MediaStationL10n.trf(
+        '点播失败《{title}》',
+        <String, String>{'title': taskTitle},
+      );
     } else {
       finalPhase = BatchPhase.completed;
-      toastMsg = '已点播完《$taskTitle》';
+      toastMsg = MediaStationL10n.trf(
+        '已点播完《{title}》',
+        <String, String>{'title': taskTitle},
+      );
     }
 
     if (useSummary && finalSent < total) {
@@ -399,7 +466,12 @@ class BatchService extends ChangeNotifier {
 
     host.ui.toast(toastMsg);
     if (finalSkipped > 0) {
-      host.ui.toast('已跳过 $finalSkipped 首无版权曲目');
+      host.ui.toast(
+        MediaStationL10n.trf(
+          '已跳过 {count} 首无版权曲目',
+          <String, String>{'count': '$finalSkipped'},
+        ),
+      );
     }
   }
 
@@ -427,7 +499,12 @@ class BatchService extends ChangeNotifier {
         announce: announce,
       );
     }
-    throw StateError('不支持的数据源：${track.source}');
+    throw StateError(
+      MediaStationL10n.trf(
+        '不支持的数据源：{source}',
+        <String, String>{'source': track.source},
+      ),
+    );
   }
 
   void _recordHistoryAsync(MediaItem item, MediaRequest req) {

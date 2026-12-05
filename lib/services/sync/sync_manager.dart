@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/favorite.dart';
 import '../favorites_store.dart';
 import 'sync_client.dart';
@@ -33,8 +34,14 @@ class SyncEnablePreview {
   final bool needsReencryptToV2;
   final String? remoteRev;
 
-  String get previewText =>
-      '合并预览：云端 $remoteCount / 本地 $localCount / 合并后 $mergedCount';
+  String get previewText => MediaStationL10n.trf(
+        '合并预览：云端 {remote} / 本地 {local} / 合并后 {merged}',
+        <String, String>{
+          'remote': '$remoteCount',
+          'local': '$localCount',
+          'merged': '$mergedCount',
+        },
+      );
 }
 
 /// 收藏云同步管理器（07-media-station.md §5.10）。
@@ -114,13 +121,13 @@ class SyncManager extends ChangeNotifier {
       _lastSyncAtMs = null;
     }
 
-    _syncSettingsDescription();
+    syncSettingsDescription();
   }
 
   /// 开启同步第 1 步：用口令拉取云端并试合并，产出预览（绝不修改云端或本地数据）。
   Future<SyncEnablePreview> previewEnable(String passphrase) async {
     if (passphrase.isEmpty) {
-      throw const FormatException('请输入同步口令');
+      throw FormatException(MediaStationL10n.t('请输入同步口令'));
     }
     await favoritesStore.ensureLoaded();
     final uid = currentUid;
@@ -190,9 +197,9 @@ class SyncManager extends ChangeNotifier {
     _lastSyncAtMs = _clock().millisecondsSinceEpoch;
     _lastPullAt = _clock();
     await _persistMeta(uid);
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
-    ui.toast('已开启云端同步');
+    ui.toast(MediaStationL10n.t('已开启云端同步'));
     return true;
   }
 
@@ -258,7 +265,7 @@ class SyncManager extends ChangeNotifier {
     final key = _cachedKey ?? _readKeyMaterial(currentUid);
     if (key == null) {
       if (!silent) {
-        ui.toast('缺少本机同步密钥，请重新开启云端同步');
+        ui.toast(MediaStationL10n.t('缺少本机同步密钥，请重新开启云端同步'));
       }
       return false;
     }
@@ -313,9 +320,9 @@ class SyncManager extends ChangeNotifier {
 
       _lastSyncAtMs = _clock().millisecondsSinceEpoch;
       await _persistMeta(uid);
-      _syncSettingsDescription();
+      syncSettingsDescription();
       if (!silent) {
-        ui.toast('云端同步完成');
+        ui.toast(MediaStationL10n.t('云端同步完成'));
       }
       return true;
     } catch (e) {
@@ -356,7 +363,7 @@ class SyncManager extends ChangeNotifier {
       } catch (e) {
         if (e is SyncConflictException) {
           if (attempt == 1) {
-            ui.toast('云端快照更新过于频繁，本次同步未完成，请稍后再试');
+            ui.toast(MediaStationL10n.t('云端快照更新过于频繁，本次同步未完成，请稍后再试'));
             return false;
           }
           // 首次 409：重新拉取云端、合并、更新时间戳并重试一次
@@ -388,9 +395,9 @@ class SyncManager extends ChangeNotifier {
     _cancelPeriodicTimer();
     _enabled = false;
     await _persistMeta(currentUid);
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
-    ui.toast('已关闭云端同步');
+    ui.toast(MediaStationL10n.t('已关闭云端同步'));
   }
 
   /// 清空云端快照（DELETE）。
@@ -399,9 +406,9 @@ class SyncManager extends ChangeNotifier {
     await client.clear(uid);
     _rev = null;
     await _persistMeta(uid);
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
-    ui.toast('已清空云端收藏快照');
+    ui.toast(MediaStationL10n.t('已清空云端收藏快照'));
   }
 
   /// 忘记本机同步密钥：删除 `sync.key.<uid>` 并关闭同步。
@@ -413,9 +420,9 @@ class SyncManager extends ChangeNotifier {
     _enabled = false;
     await storage.remove(_keyStorageKey(uid));
     await _persistMeta(uid);
-    _syncSettingsDescription();
+    syncSettingsDescription();
     _notify();
-    ui.toast('已忘记本机同步密钥');
+    ui.toast(MediaStationL10n.t('已忘记本机同步密钥'));
   }
 
   Future<String> _ensureWriter() async {
@@ -446,22 +453,25 @@ class SyncManager extends ChangeNotifier {
     });
   }
 
-  void _syncSettingsDescription() {
+  void syncSettingsDescription() {
     if (settings == null) return;
     if (_enabled) {
       final timeText = _lastSyncAtMs != null
           ? _formatSyncTime(DateTime.fromMillisecondsSinceEpoch(_lastSyncAtMs!))
-          : '尚未同步';
+          : MediaStationL10n.t('尚未同步');
       settings!.describe(
         'syncEnabled',
-        subtitle: '已开启 · 上次同步：$timeText · 本机密钥保存在应用数据目录',
-        buttonLabel: '关闭',
+        subtitle: MediaStationL10n.trf(
+          '已开启 · 上次同步：{time} · 本机密钥保存在应用数据目录',
+          <String, String>{'time': timeText},
+        ),
+        buttonLabel: MediaStationL10n.syncDisableButtonLabel,
       );
     } else {
       settings!.describe(
         'syncEnabled',
-        subtitle: '未开启 · 本机密钥保存在应用数据目录',
-        buttonLabel: '开启',
+        subtitle: MediaStationL10n.t('未开启 · 本机密钥保存在应用数据目录'),
+        buttonLabel: MediaStationL10n.t('开启'),
       );
     }
   }

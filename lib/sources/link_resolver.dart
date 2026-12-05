@@ -1,5 +1,6 @@
 import 'package:rose_ext/rose_ext.dart';
 
+import '../l10n.dart';
 import '../model/media_item.dart';
 import 'bilibili/bilibili_source.dart';
 import 'netease/netease_source.dart';
@@ -185,7 +186,7 @@ class LinkResolver {
   Future<ResolvedLink> resolve(String input) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty) {
-      throw const UnsupportedLinkException('请输入或粘贴链接');
+      throw UnsupportedLinkException(MediaStationL10n.t('请输入或粘贴链接'));
     }
 
     var extracted = extractUrl(trimmed);
@@ -208,12 +209,12 @@ class LinkResolver {
           );
         }
       }
-      throw const UnsupportedLinkException('暂不支持这个网站的链接');
+      throw UnsupportedLinkException(MediaStationL10n.t('暂不支持这个网站的链接'));
     }
 
     var uri = Uri.tryParse(extracted);
     if (uri == null || uri.host.isEmpty) {
-      throw const UnsupportedLinkException('链接格式无效');
+      throw UnsupportedLinkException(MediaStationL10n.t('链接格式无效'));
     }
 
     // 短链展开（b23.tv / 163cn.tv）
@@ -257,14 +258,14 @@ class LinkResolver {
           return _resolveBilibiliVideo(aid: aidNum, page: page);
         }
       }
-      throw const UnsupportedLinkException('无法识别这条哔哩哔哩链接');
+      throw UnsupportedLinkException(MediaStationL10n.t('无法识别这条哔哩哔哩链接'));
     }
 
     // 4. 媒体直链
     final ext = _extractExtension(uri);
     if (ext != null) {
       if (unsupportedExtensions.contains(ext)) {
-        throw const UnsupportedLinkException('暂不支持这个格式的媒体直链');
+        throw UnsupportedLinkException(MediaStationL10n.t('暂不支持这个格式的媒体直链'));
       }
       if (audioExtensions.contains(ext) || videoExtensions.contains(ext)) {
         return _resolveDirectMedia(uri, ext);
@@ -272,7 +273,7 @@ class LinkResolver {
     }
 
     // 5. 其它站点一律拒绝（不走官方解析）
-    throw const UnsupportedLinkException('暂不支持这个网站的链接');
+    throw UnsupportedLinkException(MediaStationL10n.t('暂不支持这个网站的链接'));
   }
 
   Future<Uri?> _unshorten(Uri shortUri) async {
@@ -310,7 +311,7 @@ class LinkResolver {
     final typeMatch = _neteaseTypePathRegex.firstMatch(combinedPath) ??
         _neteaseTypePathRegex.firstMatch(uri.path);
     if (typeMatch == null) {
-      throw const UnsupportedLinkException('无法识别这条网易云音乐链接');
+      throw UnsupportedLinkException(MediaStationL10n.t('无法识别这条网易云音乐链接'));
     }
 
     final kind = typeMatch.group(1)!.toLowerCase();
@@ -323,13 +324,13 @@ class LinkResolver {
       if (idMatch != null) targetId = idMatch.group(1)!;
     }
     if (targetId.isEmpty) {
-      throw const UnsupportedLinkException('链接中缺少网易云条目 ID');
+      throw UnsupportedLinkException(MediaStationL10n.t('链接中缺少网易云条目 ID'));
     }
 
     if (kind == 'playlist') {
       final detail = await netease.api.playlistDetail(targetId);
       return ResolvedLink(
-        label: '网易云歌单',
+        label: MediaStationL10n.t('网易云歌单'),
         item: detail.item,
         collection: detail,
       );
@@ -337,7 +338,7 @@ class LinkResolver {
     if (kind == 'album') {
       final detail = await netease.api.albumDetail(targetId);
       return ResolvedLink(
-        label: '网易云专辑',
+        label: MediaStationL10n.t('网易云专辑'),
         item: detail.item,
         collection: detail,
       );
@@ -345,7 +346,7 @@ class LinkResolver {
     if (kind == 'mv') {
       final mv = await netease.api.mvDetail(targetId);
       return ResolvedLink(
-        label: '网易云 MV',
+        label: MediaStationL10n.t('网易云 MV'),
         item: MediaItem(
           source: MediaSourceId.netease,
           kind: MediaItemKind.mv,
@@ -363,10 +364,10 @@ class LinkResolver {
     // song
     final details = await netease.api.songDetails(<String>[targetId]);
     if (details.isEmpty) {
-      throw const UnsupportedLinkException('未找到这首网易云歌曲');
+      throw UnsupportedLinkException(MediaStationL10n.t('未找到这首网易云歌曲'));
     }
     return ResolvedLink(
-      label: '网易云单曲',
+      label: MediaStationL10n.t('网易云单曲'),
       item: details.first,
     );
   }
@@ -388,13 +389,13 @@ class LinkResolver {
     final decision = await bilibili.decide(seed, pageNumber: page);
     if (decision.shouldOpenCollection) {
       return ResolvedLink(
-        label: '哔哩哔哩多 P 视频',
+        label: MediaStationL10n.t('哔哩哔哩多 P 视频'),
         item: decision.collection!.item,
         collection: decision.collection,
       );
     }
     return ResolvedLink(
-      label: '哔哩哔哩视频',
+      label: MediaStationL10n.t('哔哩哔哩视频'),
       item: decision.directItem,
     );
   }
@@ -402,17 +403,20 @@ class LinkResolver {
   ResolvedLink _resolveBilibiliLive(Uri uri) {
     final match = _liveRoomRegex.firstMatch(uri.path);
     if (match == null) {
-      throw const UnsupportedLinkException('无法识别这条哔哩哔哩直播链接');
+      throw UnsupportedLinkException(MediaStationL10n.t('无法识别这条哔哩哔哩直播链接'));
     }
     final roomId = match.group(1)!;
     return ResolvedLink(
-      label: '哔哩哔哩直播',
+      label: MediaStationL10n.t('哔哩哔哩直播'),
       item: MediaItem(
         source: MediaSourceId.bilibili,
         kind: MediaItemKind.live,
         mediaId: roomId,
-        title: '哔哩哔哩直播 $roomId',
-        author: '哔哩哔哩直播',
+        title: MediaStationL10n.trf(
+          '哔哩哔哩直播 {roomId}',
+          <String, String>{'roomId': roomId},
+        ),
+        author: MediaStationL10n.t('哔哩哔哩直播'),
         websiteUrl: 'https://live.bilibili.com/$roomId',
         isVideo: true,
       ),
@@ -438,7 +442,9 @@ class LinkResolver {
       title = _fileNameFromUri(uri);
     }
     if (title.isEmpty) {
-      final kindText = isLive ? '直播流' : (isVideo ? '视频直链' : '音频直链');
+      final kindText = isLive
+          ? MediaStationL10n.t('直播流')
+          : (isVideo ? MediaStationL10n.t('视频直链') : MediaStationL10n.t('音频直链'));
       title = '${uri.host} · $kindText';
     }
 
@@ -481,7 +487,9 @@ class LinkResolver {
       directUrl: hintedUrl,
     );
 
-    final label = isLive ? '直播直链' : (isVideo ? '视频直链' : '音频直链');
+    final label = isLive
+        ? MediaStationL10n.t('直播直链')
+        : (isVideo ? MediaStationL10n.t('视频直链') : MediaStationL10n.t('音频直链'));
     return ResolvedLink(
       label: label,
       item: item,

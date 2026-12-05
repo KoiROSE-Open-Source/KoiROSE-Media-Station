@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:rose_ext/rose_ext.dart';
 
+import '../../l10n.dart';
 import '../../model/media_item.dart';
 import 'wbi.dart';
 
@@ -545,7 +546,10 @@ class BilibiliApi {
     final resp = await net.get(uri, headers: buildHeaders());
     if (resp.status < 200 || resp.status >= 300) {
       throw BilibiliApiException(
-        '哔哩哔哩请求失败（HTTP ${resp.status}）',
+        MediaStationL10n.trf(
+          '哔哩哔哩请求失败（HTTP {status}）',
+          <String, String>{'status': '${resp.status}'},
+        ),
         code: resp.status,
       );
     }
@@ -556,8 +560,8 @@ class BilibiliApi {
     if (checkVoucher && data != null) {
       final voucher = (data['v_voucher'] ?? '').toString().trim();
       if (voucher.isNotEmpty) {
-        throw const BilibiliApiException(
-          '搜索失败，接口被风控，请在点歌台设置里登录哔哩哔哩账号',
+        throw BilibiliApiException(
+          MediaStationL10n.t('搜索失败，接口被风控，请在点歌台设置里登录哔哩哔哩账号'),
           isRiskControl: true,
         );
       }
@@ -565,15 +569,20 @@ class BilibiliApi {
 
     if (code != 0) {
       if (code == -352) {
-        throw const BilibiliApiException(
-          '搜索失败，接口被风控，请在点歌台设置里登录哔哩哔哩账号',
+        throw BilibiliApiException(
+          MediaStationL10n.t('搜索失败，接口被风控，请在点歌台设置里登录哔哩哔哩账号'),
           code: -352,
           isRiskControl: true,
         );
       }
       final msg = (root['message'] ?? root['msg'] ?? '').toString().trim();
       throw BilibiliApiException(
-        msg.isEmpty ? '哔哩哔哩接口错误（$code）' : msg,
+        msg.isEmpty
+            ? MediaStationL10n.trf(
+                '哔哩哔哩接口错误（{code}）',
+                <String, String>{'code': '$code'},
+              )
+            : msg,
         code: code,
       );
     }
@@ -645,12 +654,12 @@ class BilibiliApi {
 
   static Map<String, Object?> _decodeJsonMap(NetResponse resp) {
     if (resp.text.trim().isEmpty) {
-      throw const BilibiliApiException('哔哩哔哩返回空响应');
+      throw BilibiliApiException(MediaStationL10n.t('哔哩哔哩返回空响应'));
     }
     final decoded = jsonDecode(resp.text);
     final map = _asMap(decoded);
     if (map == null) {
-      throw const BilibiliApiException('哔哩哔哩响应格式异常');
+      throw BilibiliApiException(MediaStationL10n.t('哔哩哔哩响应格式异常'));
     }
     return map;
   }
