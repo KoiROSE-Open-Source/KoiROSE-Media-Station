@@ -1,0 +1,262 @@
+{
+  "id": "imw.media-station",
+  "name": "点歌台",
+  "version": "1.2.0",
+  "api": "^1.0.0",
+  "description": "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。",
+  "author": "铭（原作）· 客户端移植",
+  "homepage": "https://github.com/jingming295/IIROSE-MEDIA-WEB",
+  "icon": "music_note",
+  "entry": "plugin.evc",
+  "platforms": null,
+  "permissions": [
+    "room.read",
+    "user.read",
+    "media.read",
+    "media.request",
+    "media.control",
+    "message.send",
+    "message.intercept",
+    "net",
+    "clipboard.read"
+  ],
+  "netHosts": [
+    "music.163.com",
+    "163cn.tv",
+    "api.bilibili.com",
+    "passport.bilibili.com",
+    "api.live.bilibili.com",
+    "*.bilibili.com",
+    "b23.tv",
+    "*.bilivideo.com",
+    "*.bilivideo.cn",
+    "*.akamaized.net",
+    "1309510434-1fsutl4dzp.ap-hongkong.tencentscf.com",
+    "1309510434-0wsqedndx7.ap-guangzhou.tencentscf.com",
+    "listen.moe",
+    "vocaloid.radioca.st"
+  ],
+  "contributes": {
+    "pipelines": [
+      "event",
+      "message.send"
+    ],
+    "slots": [
+      "media.request.dialog",
+      "palette.commands",
+      "shortcuts"
+    ],
+    "commands": [
+      "点播剪贴板里的链接",
+      "单曲循环",
+      "收藏随机"
+    ]
+  },
+  "settings": [
+    {
+      "type": "select",
+      "key": "announceMode",
+      "section": "常规",
+      "title": "点播播报",
+      "options": [
+        { "value": "card", "label": "发卡片" },
+        { "value": "silent", "label": "静默" },
+        { "value": "summary", "label": "批量总结" }
+      ],
+      "default": "card"
+    },
+    {
+      "type": "number",
+      "key": "batchIntervalSec",
+      "section": "常规",
+      "title": "批量点播间隔",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "unit": "秒",
+      "default": 2
+    },
+    {
+      "type": "select",
+      "key": "inputTrigger",
+      "section": "常规",
+      "title": "输入框触发",
+      "options": [
+        { "value": "off", "label": "关闭" },
+        { "value": "link", "label": "@链接 直接点播" }
+      ],
+      "default": "off"
+    },
+    {
+      "type": "select",
+      "key": "lyricOption",
+      "section": "网易云音乐",
+      "title": "歌词",
+      "options": [
+        { "value": "off", "label": "关闭" },
+        { "value": "original", "label": "原文" },
+        { "value": "translated", "label": "翻译" },
+        { "value": "both", "label": "原文 + 翻译" }
+      ],
+      "default": "both"
+    },
+    {
+      "type": "select",
+      "key": "biliQn",
+      "section": "哔哩哔哩",
+      "title": "视频画质",
+      "options": [
+        { "value": "6", "label": "240P" },
+        { "value": "16", "label": "360P" },
+        { "value": "32", "label": "480P" },
+        { "value": "64", "label": "720P" },
+        { "value": "74", "label": "720P60" },
+        { "value": "80", "label": "1080P" },
+        { "value": "112", "label": "1080P+" },
+        { "value": "116", "label": "1080P60" },
+        { "value": "120", "label": "4K" },
+        { "value": "126", "label": "杜比视界" },
+        { "value": "127", "label": "8K" }
+      ],
+      "default": "112"
+    },
+    {
+      "type": "select",
+      "key": "biliStreamFormat",
+      "section": "哔哩哔哩",
+      "title": "获取格式",
+      "options": [
+        { "value": "durl", "label": "durl" },
+        { "value": "dash", "label": "dash" },
+        { "value": "mixed", "label": "混合" }
+      ],
+      "default": "dash"
+    },
+    {
+      "type": "select",
+      "key": "biliLiveQn",
+      "section": "哔哩哔哩",
+      "title": "直播画质",
+      "options": [
+        { "value": "250", "label": "超清" },
+        { "value": "10000", "label": "原画" }
+      ],
+      "default": "10000"
+    },
+    {
+      "type": "number",
+      "key": "liveDurationSec",
+      "section": "哔哩哔哩",
+      "title": "直播点播时长",
+      "min": 60,
+      "max": 86400,
+      "step": 60,
+      "unit": "秒",
+      "default": 43200
+    },
+    {
+      "type": "action",
+      "key": "biliAccount",
+      "section": "哔哩哔哩",
+      "title": "账号",
+      "subtitle": "未登录（最高 480P）",
+      "buttonLabel": "登录",
+      "command": "bili_account"
+    },
+    {
+      "type": "toggle",
+      "key": "loop",
+      "section": "自动续播",
+      "title": "单曲循环",
+      "default": false
+    },
+    {
+      "type": "toggle",
+      "key": "shuffle",
+      "section": "自动续播",
+      "title": "收藏随机",
+      "default": false
+    },
+    {
+      "type": "action",
+      "key": "shuffleRange",
+      "section": "自动续播",
+      "title": "随机范围",
+      "subtitle": "共 0 首可随机",
+      "buttonLabel": "选择",
+      "command": "shuffle_range"
+    },
+    {
+      "type": "action",
+      "key": "radio",
+      "section": "电台",
+      "title": "网络电台",
+      "subtitle": "Listen.moe · Vocaloid Radio",
+      "buttonLabel": "选择电台",
+      "command": "open_radio"
+    },
+    {
+      "type": "number",
+      "key": "radioDurationSec",
+      "section": "电台",
+      "title": "电台点播时长",
+      "min": 60,
+      "max": 86400,
+      "step": 60,
+      "unit": "秒",
+      "default": 43200
+    },
+    {
+      "type": "action",
+      "key": "syncEnabled",
+      "section": "云端同步",
+      "title": "云端同步",
+      "subtitle": "未开启 · 本机密钥保存在应用数据目录",
+      "buttonLabel": "开启",
+      "command": "sync_toggle"
+    },
+    {
+      "type": "action",
+      "key": "syncNow",
+      "section": "云端同步",
+      "title": "立即同步",
+      "buttonLabel": "同步",
+      "command": "sync_now"
+    },
+    {
+      "type": "text",
+      "key": "syncServer",
+      "section": "云端同步",
+      "title": "同步服务器",
+      "default": "https://1309510434-0wsqedndx7.ap-guangzhou.tencentscf.com"
+    },
+    {
+      "type": "action",
+      "key": "syncClear",
+      "section": "云端同步",
+      "title": "清空云端",
+      "subtitle": "删除云端保存的加密收藏快照",
+      "buttonLabel": "清空",
+      "command": "sync_clear",
+      "destructive": true
+    },
+    {
+      "type": "action",
+      "key": "syncForget",
+      "section": "云端同步",
+      "title": "忘记本机密钥",
+      "subtitle": "本机密钥保存在应用数据目录，清除后需重新输入口令",
+      "buttonLabel": "忘记",
+      "command": "sync_forget"
+    },
+    {
+      "type": "action",
+      "key": "about",
+      "section": "关于",
+      "title": "原作者：铭",
+      "subtitle": "基于 IIROSE-MEDIA-WEB 项目移植",
+      "buttonLabel": "项目主页",
+      "command": "open_homepage"
+    }
+  ]
+}
