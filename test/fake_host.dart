@@ -539,6 +539,15 @@ final class FakeUiHost implements UiHost {
 
   @override
   Future<void> notify({required String title, required String body}) async {}
+
+  @override
+  void openProfile(String uid) {}
+
+  @override
+  void openPrivateChat(String uid) {}
+
+  @override
+  void insertMention(String uid) {}
 }
 
 final class FakeRoomHost implements RoomHost {
@@ -577,6 +586,21 @@ final class FakeUserHost implements UserHost {
 
   @override
   RoseUser? byUid(String uid) => uid == selfUser?.uid ? selfUser : null;
+
+  @override
+  bool isOnline(String uid) => uid == selfUser?.uid;
+
+  @override
+  List<RoseUser> search(String query, {int limit = 20}) => [
+        if (selfUser case final u? when u.name.contains(query) || u.uid == query) u,
+      ];
+
+  @override
+  Future<RoseUserProfile?> profile(String uid) async =>
+      byUid(uid) == null ? null : RoseUserProfile(user: byUid(uid)!);
+
+  @override
+  Stream<String> get presenceChanges => const Stream.empty();
 }
 
 final class FakeWireHost implements WireHost {
@@ -671,6 +695,15 @@ final class FakeRoseHost implements RoseHost {
   final FakeI18nHost i18n;
   @override
   final PrivacyHost privacy = FakePrivacyHost();
+
+  @override
+  final HookCatalog hooks = const FakeHookCatalog();
+
+  @override
+  final DeviceHost device = const FakeDeviceHost();
+
+  @override
+  final SystemHost system = FakeSystemHost();
 }
 
 final class FakePrivacyHost implements PrivacyHost {
@@ -855,10 +888,83 @@ final class FakeRoseContext implements RoseContext {
     logs.add(message);
   }
 
+  /// 登记过的中间件，按钩子名分组，供测试直接调用。
+  final Map<String, List<Function>> hooks = {};
+
+  @override
+  Disposable hook<I, O>(Hook<I, O> hook, Middleware<I, O> middleware, {int order = 0}) {
+    final list = hooks.putIfAbsent(hook.name, () => []);
+    list.add(middleware);
+    return own(Disposable.from(() => list.remove(middleware)));
+  }
+
+  @override
+  Disposable tune<T>(Hook<void, T> t, T value, {int order = 0}) =>
+      hook<void, T>(t, (_, __) => value, order: order);
+
+  @override
+  void invalidate(Hook<Object?, Object?> hook, [Iterable<Object> keys = const []]) {}
+
+  @override
+  RoseAssets get assets => throw StateError('测试环境没有扩展资源');
+
   void disposeAll() {
     for (final d in _owned.reversed) {
       d.dispose();
     }
     _owned.clear();
   }
+}
+
+final class FakeHookCatalog implements HookCatalog {
+  const FakeHookCatalog();
+
+  @override
+  bool supports(Hook<Object?, Object?> hook) => false;
+
+  @override
+  HookSpec? specOf(String name) => null;
+
+  @override
+  Iterable<HookSpec> get all => const [];
+}
+
+final class FakeDeviceHost implements DeviceHost {
+  const FakeDeviceHost();
+
+  @override
+  String get platform => 'android';
+  @override
+  String get osVersion => '14';
+  @override
+  int? get androidSdk => 34;
+  @override
+  String get manufacturer => '';
+  @override
+  String get brand => '';
+  @override
+  String get model => '';
+  @override
+  String? get romName => null;
+  @override
+  String? get romVersion => null;
+  @override
+  String get appVersion => '1.2.0';
+}
+
+final class FakeSystemHost implements SystemHost {
+  @override
+  Future<void> haptic(Haptic haptic) async {}
+
+  @override
+  Future<void> share({String? text, Uri? url, RoseAsset? file}) async {}
+
+  @override
+  Disposable keepAwake() => Disposable.empty;
+
+  @override
+  Future<bool> get launchAtLogin async => false;
+
+  @override
+  Future<bool> setLaunchAtLogin(bool enabled) async => false;
 }
