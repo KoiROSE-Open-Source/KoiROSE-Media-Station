@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart' show TargetPlatform;
+import 'package:flutter/material.dart' show Theme;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:rose_ext/rose_ext.dart';
 
@@ -35,7 +38,7 @@ class MediaStationPlugin implements RosePlugin {
   PluginManifest get manifest => const PluginManifest(
         id: 'imw.media-station',
         name: '点歌台',
-        version: '1.2.1',
+        version: '1.2.2',
         api: '^1.0.0',
       );
 
@@ -308,6 +311,27 @@ class MediaStationPlugin implements RosePlugin {
       // 低版本权限集合未授予 message.intercept 时跳过输入触发管线注册。
     }
 
+    const openStationCommandId = 'open_media_station';
+    var openingStation = false;
+
+    Widget buildStation(BuildContext _) => MediaStationDialog(
+      ctx: ctx,
+      netease: netease,
+      bilibili: bilibili,
+      linkResolver: linkResolver,
+      requestService: requestService,
+      batchService: batchService,
+      historyStore: historyStore,
+      favoritesStore: favoritesStore,
+      biliAuth: biliAuth,
+      syncManager: syncManager,
+    );
+
+    bool canOpenStation(RoseCommandContext c) =>
+        !openingStation &&
+        c.context.mounted &&
+        Theme.of(c.context).platform == TargetPlatform.windows;
+
     void disposeStaticCommands() {
       for (var i = 0; i < staticCmdRegs.length; i++) {
         staticCmdRegs[i].dispose();
@@ -317,6 +341,46 @@ class MediaStationPlugin implements RosePlugin {
 
     void registerStaticCommands() {
       disposeStaticCommands();
+
+      final openStationLabel = MediaStationL10n.t('打开点歌面板');
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: openStationCommandId,
+            title: openStationLabel,
+            icon: RoseIcons.musicNote,
+            when: canOpenStation,
+            run: (RoseCommandContext c) async {
+              if (!canOpenStation(c)) return;
+              openingStation = true;
+              try {
+                await ctx.host.ui.showPanel<void>(
+                  c.context,
+                  title: MediaStationL10n.t('点歌台'),
+                  builder: buildStation,
+                );
+              } finally {
+                openingStation = false;
+              }
+            },
+          ),
+        ),
+      );
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.shortcuts,
+          ShortcutContribution(
+            id: openStationCommandId,
+            commandId: openStationCommandId,
+            label: openStationLabel,
+            defaultActivator: SingleActivator(
+              LogicalKeyboardKey.keyK,
+              alt: true,
+            ),
+          ),
+        ),
+      );
 
       // 2. 命令面板：点播剪贴板里的链接
       staticCmdRegs.add(
@@ -569,18 +633,7 @@ class MediaStationPlugin implements RosePlugin {
     // 1. 接管“点播影音”对话框
     ctx.slots.replace(
       'media.request.dialog',
-      (BuildContext context, Map<String, Object?> args) => MediaStationDialog(
-        ctx: ctx,
-        netease: netease,
-        bilibili: bilibili,
-        linkResolver: linkResolver,
-        requestService: requestService,
-        batchService: batchService,
-        historyStore: historyStore,
-        favoritesStore: favoritesStore,
-        biliAuth: biliAuth,
-        syncManager: syncManager,
-      ),
+      (BuildContext context, Map<String, Object?> _) => buildStation(context),
     );
 
     registerStaticCommands();

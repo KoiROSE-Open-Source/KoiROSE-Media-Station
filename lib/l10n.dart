@@ -266,6 +266,7 @@ class MediaStationL10n {
   static const Map<String, String> zhTwStrings = <String, String>{
     // Manifest & Metadata
     '点歌台': '點歌台',
+    '打开点歌面板': '開啟點歌面板',
     '接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。':
         '接管「點播影音」：網易雲與嗶哩嗶哩搜尋、收藏、批次點播。',
     '铭（原作）· 客户端移植': '銘（原作）· 用戶端移植',
@@ -626,6 +627,7 @@ class MediaStationL10n {
   static const Map<String, String> enUsStrings = <String, String>{
     // Manifest & Metadata
     '点歌台': 'Media Station',
+    '打开点歌面板': 'Open Media Station',
     '接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。':
         'Replaces Request Media with NetEase Cloud Music & Bilibili search, favorites, and batch requests.',
     '铭（原作）· 客户端移植': 'Ming (Original) · Client Port',

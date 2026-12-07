@@ -493,6 +493,7 @@ final class FakeUiHost implements UiHost {
   final List<String> toasts = [];
   String? clipboardText;
   Uri? lastOpenedUrl;
+  Future<void> Function(Widget content)? onShowPanel;
 
   @override
   void toast(String message) => toasts.add(message);
@@ -521,8 +522,11 @@ final class FakeUiHost implements UiHost {
     BuildContext context, {
     required String title,
     required WidgetBuilder builder,
-  }) async =>
-      null;
+  }) async {
+    final onShow = onShowPanel;
+    if (onShow != null) await onShow(builder(context));
+    return null;
+  }
 
   @override
   Future<void> openUrl(Uri url) async {
