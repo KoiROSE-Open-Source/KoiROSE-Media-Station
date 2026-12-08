@@ -1,7 +1,7 @@
 {
   "id": "imw.media-station",
   "name": "点歌台",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "api": "^1.0.0",
   "description": "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。",
   "author": "铭（原作）· 客户端移植",
@@ -51,6 +51,7 @@
       "locales"
     ],
     "commands": [
+      "打开点歌面板",
       "点播剪贴板里的链接",
       "单曲循环",
       "收藏随机"
@@ -266,6 +267,7 @@
   "locales": {
     "zh_TW": {
       "点歌台": "點歌台",
+      "打开点歌面板": "開啟點歌面板",
       "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。": "接管「點播影音」：網易雲與嗶哩嗶哩搜尋、收藏、批次點播。",
       "铭（原作）· 客户端移植": "銘（原作）· 用戶端移植",
       "点播剪贴板里的链接": "點播剪貼簿裡的連結",
@@ -338,6 +340,7 @@
     },
     "en_US": {
       "点歌台": "Media Station",
+      "打开点歌面板": "Open Media Station",
       "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。": "Replaces Request Media with NetEase Cloud Music & Bilibili search, favorites, and batch requests.",
       "铭（原作）· 客户端移植": "Ming (Original) · Client Port",
       "点播剪贴板里的链接": "Request link from clipboard",
