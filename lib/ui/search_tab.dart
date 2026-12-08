@@ -19,6 +19,8 @@ class SearchTab extends StatefulWidget {
     required this.onDetectLink,
     this.isBilibiliLoggedIn = false,
     this.onTapBilibiliLogin,
+    this.isQqLoggedIn = false,
+    this.onTapQqLogin,
     this.showFavoriteButton = false,
     this.isFavoriteFn,
     this.onToggleFavorite,
@@ -30,6 +32,8 @@ class SearchTab extends StatefulWidget {
   final void Function(String linkText) onDetectLink;
   final bool isBilibiliLoggedIn;
   final void Function()? onTapBilibiliLogin;
+  final bool isQqLoggedIn;
+  final void Function()? onTapQqLogin;
   final bool showFavoriteButton;
   final bool Function(MediaItem item)? isFavoriteFn;
   final void Function(MediaItem item)? onToggleFavorite;
@@ -84,6 +88,7 @@ class _SearchTabState extends State<SearchTab> {
       builder: (BuildContext context, Widget? _) {
         final ctrl = widget.controller;
         final isBili = ctrl.source == MediaSourceId.bilibili;
+        final isQq = ctrl.source == MediaSourceId.qq;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -114,6 +119,13 @@ class _SearchTabState extends State<SearchTab> {
                     ),
                     const SizedBox(width: 10),
                     ..._buildTypeChips(ctrl),
+                    if (isQq && widget.isQqLoggedIn) ...<Widget>[
+                      const SizedBox(width: 6),
+                      OutlinedButton(
+                        onPressed: ctrl.loading ? null : ctrl.loadMyQqPlaylists,
+                        child: const Text('我的歌单'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -126,6 +138,8 @@ class _SearchTabState extends State<SearchTab> {
             ),
             if (isBili && !widget.isBilibiliLoggedIn)
               _buildUnloggedHint(colors),
+            if (isQq && !widget.isQqLoggedIn)
+              _buildQqUnloggedHint(colors),
             if (ctrl.hasSearched && ctrl.currentPageItems.isNotEmpty)
               _buildPagination(colors, ctrl),
           ],
@@ -140,12 +154,17 @@ class _SearchTabState extends State<SearchTab> {
             <String>[MediaItemKind.video, '视频'],
             <String>[MediaItemKind.live, '直播'],
           ]
-        : const <List<String>>[
-            <String>[MediaItemKind.song, '单曲'],
-            <String>[MediaItemKind.album, '专辑'],
-            <String>[MediaItemKind.playlist, '歌单'],
-            <String>[MediaItemKind.mv, 'MV'],
-          ];
+        : (ctrl.source == MediaSourceId.qq
+            ? const <List<String>>[
+                <String>[MediaItemKind.song, '单曲'],
+                <String>[MediaItemKind.playlist, '歌单'],
+              ]
+            : const <List<String>>[
+                <String>[MediaItemKind.song, '单曲'],
+                <String>[MediaItemKind.album, '专辑'],
+                <String>[MediaItemKind.playlist, '歌单'],
+                <String>[MediaItemKind.mv, 'MV'],
+              ]);
 
     final out = <Widget>[];
     for (var i = 0; i < specs.length; i++) {
@@ -272,6 +291,45 @@ class _SearchTabState extends State<SearchTab> {
     );
   }
 
+  Widget _buildQqUnloggedHint(RoseColors colors) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.tertiaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: <Widget>[
+              Icon(
+                RoseIcons.warning,
+                size: 16,
+                color: colors.onTertiaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '未登录 QQ 音乐，会员曲目受限且无法同步个人歌单。',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.onTertiaryContainer,
+                  ),
+                ),
+              ),
+              if (widget.onTapQqLogin != null)
+                TextButton(
+                  onPressed: widget.onTapQqLogin,
+                  child: Text(MediaStationL10n.t('去登录')),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPagination(RoseColors colors, MediaSearchController ctrl) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
@@ -321,10 +379,36 @@ class _SourceSegment extends StatelessWidget {
   final String source;
   final void Function(String source) onChanged;
 
+  Widget _buildSegmentItem(
+    RoseColors colors,
+    String id,
+    String label,
+  ) {
+    final selected = source == id;
+    return InkWell(
+      onTap: () => onChanged(id),
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        color: selected ? colors.secondaryContainer : Colors.transparent,
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected
+                ? colors.onSecondaryContainer
+                : colors.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = RoseTheme.colorsOf(context);
-    final isNetease = source == MediaSourceId.netease;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
@@ -335,43 +419,20 @@ class _SourceSegment extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            InkWell(
-              onTap: () => onChanged(MediaSourceId.netease),
-              child: Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                color: isNetease ? colors.secondaryContainer : Colors.transparent,
-                alignment: Alignment.center,
-                child: Text(
-                  MediaStationL10n.t('网易云'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isNetease ? FontWeight.w600 : FontWeight.w400,
-                    color: isNetease
-                        ? colors.onSecondaryContainer
-                        : colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
+            _buildSegmentItem(
+              colors,
+              MediaSourceId.netease,
+              MediaStationL10n.t('网易云'),
             ),
-            InkWell(
-              onTap: () => onChanged(MediaSourceId.bilibili),
-              child: Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                color: !isNetease ? colors.secondaryContainer : Colors.transparent,
-                alignment: Alignment.center,
-                child: Text(
-                  MediaStationL10n.t('哔哩哔哩'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: !isNetease ? FontWeight.w600 : FontWeight.w400,
-                    color: !isNetease
-                        ? colors.onSecondaryContainer
-                        : colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
+            _buildSegmentItem(
+              colors,
+              MediaSourceId.bilibili,
+              MediaStationL10n.t('哔哩哔哩'),
+            ),
+            _buildSegmentItem(
+              colors,
+              MediaSourceId.qq,
+              'QQ 音乐',
             ),
           ],
         ),

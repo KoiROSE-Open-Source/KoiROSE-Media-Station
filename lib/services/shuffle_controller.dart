@@ -9,6 +9,7 @@ import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_source.dart';
 import 'favorites_store.dart';
 import 'history_store.dart';
 import 'request_service.dart';
@@ -124,6 +125,7 @@ class ShuffleController extends ChangeNotifier {
     required this.favoritesStore,
     required this.netease,
     required this.bilibili,
+    this.qq,
     required this.requestService,
     required this.historyStore,
     this.settings,
@@ -144,6 +146,7 @@ class ShuffleController extends ChangeNotifier {
   final FavoritesStore favoritesStore;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
   final RequestService requestService;
   final HistoryStore historyStore;
   final RoseSettings? settings;
@@ -399,7 +402,9 @@ class ShuffleController extends ChangeNotifier {
     if (tracks == null) {
       final detail = fav.platform == MediaSourceId.bilibili
           ? await bilibili.drillDown(item)
-          : await netease.drillDown(item);
+          : (fav.platform == MediaSourceId.qq && qq != null
+              ? await qq!.drillDown(item)
+              : await netease.drillDown(item));
       tracks = detail.tracks.where((MediaItem t) => !t.noCopyright).toList();
       _collectionTracksCache[fav.key] = tracks;
       syncRangeDescription();
@@ -574,6 +579,9 @@ class ShuffleController extends ChangeNotifier {
     }
     if (item.source == MediaSourceId.bilibili) {
       return await bilibili.resolve(item, announce: false);
+    }
+    if (item.source == MediaSourceId.qq && qq != null) {
+      return await qq!.resolve(item, announce: false);
     }
     throw StateError(
       MediaStationL10n.trf(

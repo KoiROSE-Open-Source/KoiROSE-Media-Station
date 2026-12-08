@@ -3,17 +3,20 @@ import 'package:flutter/foundation.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_source.dart';
 
 /// 搜索页签状态控制器（来源、类型、批内分页、防乱序请求号，见 §5.1）。
 class MediaSearchController extends ChangeNotifier {
   MediaSearchController({
     required this.netease,
     required this.bilibili,
+    this.qq,
     this.pageSize = 10,
   });
 
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
   final int pageSize;
 
   String _source = MediaSourceId.netease;
@@ -170,9 +173,42 @@ class MediaSearchController extends ChangeNotifier {
     }
   }
 
+  /// 在 QQ 音乐来源下直接加载当前登录账号的自建与收藏歌单。
+  Future<void> loadMyQqPlaylists() async {
+    final qqSource = qq;
+    if (qqSource == null) return;
+    final reqSeq = ++_seq;
+    _source = MediaSourceId.qq;
+    _kind = MediaItemKind.playlist;
+    _hasSearched = true;
+    _loading = true;
+    _error = null;
+    _resetResults();
+    notifyListeners();
+    try {
+      final items = await qqSource.fetchUserPlaylists();
+      if (reqSeq != _seq) return;
+      _buffer.addAll(items);
+      _totalCount = items.length;
+      _loadedBatch = 1;
+      _hasMoreBatches = false;
+      _page = 1;
+      _loading = false;
+      notifyListeners();
+    } catch (e) {
+      if (reqSeq != _seq) return;
+      _loading = false;
+      _error = e.toString();
+      notifyListeners();
+    }
+  }
+
   Future<MediaSearchPage> _fetchBatch(String kw, {required int batch}) {
     if (_source == MediaSourceId.bilibili) {
       return bilibili.search(kw, kind: _kind, batch: batch);
+    }
+    if (_source == MediaSourceId.qq && qq != null) {
+      return qq!.search(kw, kind: _kind, batch: batch);
     }
     return netease.search(kw, kind: _kind, batch: batch);
   }

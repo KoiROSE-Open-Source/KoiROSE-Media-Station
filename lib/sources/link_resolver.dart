@@ -4,6 +4,7 @@ import '../l10n.dart';
 import '../model/media_item.dart';
 import 'bilibili/bilibili_source.dart';
 import 'netease/netease_source.dart';
+import 'qq/qq_source.dart';
 
 /// 链接解析异常（不支持的网站、格式或无法提取有效条目）。
 class UnsupportedLinkException implements Exception {
@@ -45,12 +46,14 @@ class LinkResolver {
     required this.media,
     required this.netease,
     required this.bilibili,
+    this.qq,
   });
 
   final NetHost net;
   final MediaHost media;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
 
   static const Set<String> audioExtensions = <String>{
     'mp3',
@@ -89,7 +92,7 @@ class LinkResolver {
   );
 
   static final RegExp _bareHostUrlRegex = RegExp(
-    r'(?:(?:www|m|y|live)\.)?(?:bilibili\.com|b23\.tv|music\.163\.com|163cn\.tv)/[^\s\u3000-\u303F\uFF00-\uFFEF<>]+',
+    r'(?:(?:www|m|y|i\.y|live)\.)?(?:bilibili\.com|b23\.tv|music\.163\.com|163cn\.tv|qq\.com)/[^\s\u3000-\u303F\uFF00-\uFFEF<>]+',
     caseSensitive: false,
   );
 
@@ -148,6 +151,8 @@ class LinkResolver {
     if (host == 'music.163.com' ||
         host.endsWith('.music.163.com') ||
         host == '163cn.tv' ||
+        host == 'y.qq.com' ||
+        host.endsWith('.y.qq.com') ||
         host == 'bilibili.com' ||
         host.endsWith('.bilibili.com') ||
         host == 'b23.tv') {
@@ -232,6 +237,11 @@ class LinkResolver {
     // 1. 网易云音乐
     if (host == 'music.163.com' || host.endsWith('.music.163.com')) {
       return _resolveNeteaseUri(uri);
+    }
+
+    // 1.5 QQ 音乐
+    if ((host == 'y.qq.com' || host.endsWith('.y.qq.com')) && qq != null) {
+      return _resolveQqUri(uri);
     }
 
     // 2. 哔哩哔哩直播
@@ -370,6 +380,35 @@ class LinkResolver {
       label: MediaStationL10n.t('网易云单曲'),
       item: details.first,
     );
+  }
+
+  Future<ResolvedLink> _resolveQqUri(Uri uri) async {
+    final full = uri.toString();
+    final playlistMatch = RegExp(r'playlist/(\d+)').firstMatch(full) ??
+        RegExp(r'(?:disstid|id)=(\d{5,})').firstMatch(full);
+    if (playlistMatch != null && playlistMatch.groupCount >= 1) {
+      final pid = playlistMatch.group(1)!;
+      final detail = await qq!.playlistDetail(pid);
+      return ResolvedLink(
+        label: 'QQ 音乐歌单',
+        item: detail.item,
+        collection: detail,
+      );
+    }
+    final songMatch = RegExp(r'songDetail/([A-Za-z0-9]+)').firstMatch(full) ??
+        RegExp(r'songmid=([A-Za-z0-9]+)').firstMatch(full);
+    if (songMatch != null && songMatch.groupCount >= 1) {
+      final mid = songMatch.group(1)!;
+      final song = await qq!.songDetailByMid(mid);
+      if (song == null) {
+        throw const UnsupportedLinkException('未找到这首 QQ 音乐歌曲');
+      }
+      return ResolvedLink(
+        label: 'QQ 音乐单曲',
+        item: song,
+      );
+    }
+    throw const UnsupportedLinkException('无法识别这条 QQ 音乐链接');
   }
 
   Future<ResolvedLink> _resolveBilibiliVideo({

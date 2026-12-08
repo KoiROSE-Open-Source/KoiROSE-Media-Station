@@ -2,6 +2,7 @@
 abstract final class MediaSourceId {
   static const String netease = 'netease';
   static const String bilibili = 'bilibili';
+  static const String qq = 'qq';
   static const String direct = 'direct';
   static const String radio = 'radio';
 }
@@ -88,7 +89,8 @@ class MediaItem {
   /// 是否支持收藏（直播、电台与直链不可收藏）。
   bool get isFavoritable {
     return (source == MediaSourceId.netease ||
-            source == MediaSourceId.bilibili) &&
+            source == MediaSourceId.bilibili ||
+            source == MediaSourceId.qq) &&
         kind != MediaItemKind.live &&
         kind != MediaItemKind.radio;
   }

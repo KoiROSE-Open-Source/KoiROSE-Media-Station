@@ -9,6 +9,7 @@ import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_source.dart';
 import 'history_store.dart';
 import 'request_service.dart';
 
@@ -105,6 +106,7 @@ class BatchService extends ChangeNotifier {
     required this.host,
     required this.netease,
     required this.bilibili,
+    this.qq,
     required this.requestService,
     required this.historyStore,
     int Function()? intervalSecProvider,
@@ -119,6 +121,7 @@ class BatchService extends ChangeNotifier {
   final RoseHost host;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
   final RequestService requestService;
   final HistoryStore historyStore;
   final int Function()? _intervalSecProvider;
@@ -484,6 +487,9 @@ class BatchService extends ChangeNotifier {
     }
     if (track.source == MediaSourceId.bilibili) {
       return await bilibili.resolve(track, announce: announce);
+    }
+    if (track.source == MediaSourceId.qq && qq != null) {
+      return await qq!.resolve(track, announce: announce);
     }
     if (track.directUrl != null && track.directUrl!.isNotEmpty) {
       return MediaRequest(

@@ -14,10 +14,13 @@ import '../sources/bilibili/bilibili_source.dart';
 import '../sources/bilibili/login.dart';
 import '../sources/link_resolver.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_auth.dart';
+import '../sources/qq/qq_source.dart';
 import 'bilibili_login_dialog.dart';
 import 'collection_page.dart';
 import 'favorites_tab.dart';
 import 'link_tab.dart';
+import 'qq_login_dialog.dart';
 import 'search_tab.dart';
 
 /// 点歌台主对话框内容区（由宿主 `showRoseAdaptiveModal` 承载外壳）。
@@ -29,24 +32,28 @@ class MediaStationDialog extends StatefulWidget {
     required this.ctx,
     required this.netease,
     required this.bilibili,
+    this.qq,
     required this.linkResolver,
     required this.requestService,
     required this.batchService,
     required this.historyStore,
     required this.favoritesStore,
     this.biliAuth,
+    this.qqAuth,
     this.syncManager,
   });
 
   final RoseContext ctx;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
   final LinkResolver linkResolver;
   final RequestService requestService;
   final BatchService batchService;
   final HistoryStore historyStore;
   final FavoritesStore favoritesStore;
   final BilibiliAuthStore? biliAuth;
+  final QqAuthStore? qqAuth;
   final SyncManager? syncManager;
 
   @override
@@ -66,6 +73,7 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     _searchController = MediaSearchController(
       netease: widget.netease,
       bilibili: widget.bilibili,
+      qq: widget.qq,
     );
     widget.favoritesStore.ensureLoaded();
     widget.syncManager?.onDialogOpened();
@@ -132,7 +140,9 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     try {
       final detail = item.source == MediaSourceId.bilibili
           ? await widget.bilibili.drillDown(item)
-          : await widget.netease.drillDown(item);
+          : (item.source == MediaSourceId.qq && widget.qq != null
+              ? await widget.qq!.drillDown(item)
+              : await widget.netease.drillDown(item));
       if (!mounted) return;
       setState(() {
         _openingCollection = false;
@@ -230,21 +240,45 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
                               ? ListenableBuilder(
                                   listenable: widget.favoritesStore,
                                   builder: (BuildContext context, Widget? _) {
-                                    final auth = widget.biliAuth;
-                                    if (auth == null) {
-                                      return _buildSearchTab(
-                                        context,
-                                        false,
-                                        null,
-                                      );
-                                    }
-                                    return ListenableBuilder(
-                                      listenable: auth,
-                                      builder:
-                                          (BuildContext context, Widget? _) {
+                                    final biliAuth = widget.biliAuth;
+                                    final qqAuth = widget.qqAuth;
+                                    Widget buildWithQq(
+                                      bool biliLoggedIn,
+                                      void Function()? onBili,
+                                    ) {
+                                      if (qqAuth == null) {
                                         return _buildSearchTab(
                                           context,
-                                          auth.isLoggedIn,
+                                          biliLoggedIn,
+                                          onBili,
+                                          false,
+                                          null,
+                                        );
+                                      }
+                                      return ListenableBuilder(
+                                        listenable: qqAuth,
+                                        builder:
+                                            (BuildContext context, Widget? _) {
+                                          return _buildSearchTab(
+                                            context,
+                                            biliLoggedIn,
+                                            onBili,
+                                            qqAuth.isLoggedIn,
+                                            () => _openQqLogin(context),
+                                          );
+                                        },
+                                      );
+                                    }
+
+                                    if (biliAuth == null) {
+                                      return buildWithQq(false, null);
+                                    }
+                                    return ListenableBuilder(
+                                      listenable: biliAuth,
+                                      builder:
+                                          (BuildContext context, Widget? _) {
+                                        return buildWithQq(
+                                          biliAuth.isLoggedIn,
                                           () => _openBilibiliLogin(context),
                                         );
                                       },
@@ -285,6 +319,8 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
     BuildContext context,
     bool isBiliLoggedIn,
     void Function()? onTapBiliLogin,
+    bool isQqLoggedIn,
+    void Function()? onTapQqLogin,
   ) {
     return SearchTab(
       key: const Key('media_station_tab_search'),
@@ -292,6 +328,8 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
       requestService: widget.requestService,
       isBilibiliLoggedIn: isBiliLoggedIn,
       onTapBilibiliLogin: onTapBiliLogin,
+      isQqLoggedIn: isQqLoggedIn,
+      onTapQqLogin: onTapQqLogin,
       showFavoriteButton: true,
       isFavoriteFn: (MediaItem item) => widget.favoritesStore.hasItem(item),
       onToggleFavorite: _toggleFavorite,
@@ -314,6 +352,18 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
       builder: (BuildContext _) => BilibiliLoginDialog(
         authStore: auth,
         api: widget.bilibili.api,
+      ),
+    );
+  }
+
+  Future<void> _openQqLogin(BuildContext context) async {
+    final auth = widget.qqAuth;
+    if (auth == null) return;
+    await widget.ctx.host.ui.showModal<void>(
+      context,
+      title: '登录 QQ 音乐',
+      builder: (BuildContext _) => QqLoginDialog(
+        authStore: auth,
       ),
     );
   }

@@ -20,9 +20,12 @@ import 'sources/link_resolver.dart';
 import 'sources/netease/lyric_merge.dart';
 import 'sources/netease/netease_api.dart';
 import 'sources/netease/netease_source.dart';
+import 'sources/qq/qq_auth.dart';
+import 'sources/qq/qq_source.dart';
 import 'sources/radio_source.dart';
 import 'ui/bilibili_login_dialog.dart';
 import 'ui/media_station_dialog.dart';
+import 'ui/qq_login_dialog.dart';
 import 'ui/shuffle_range_dialog.dart';
 import 'ui/sync_setup_dialog.dart';
 
@@ -35,7 +38,7 @@ class MediaStationPlugin implements RosePlugin {
   PluginManifest get manifest => const PluginManifest(
         id: 'imw.media-station',
         name: '点歌台',
-        version: '1.2.1',
+        version: '1.3.0',
         api: '^1.0.0',
       );
 
@@ -101,6 +104,22 @@ class MediaStationPlugin implements RosePlugin {
           _readIntSetting(ctx.settings, 'liveDurationSec', 43200),
     );
 
+    final qqAuth = QqAuthStore(
+      storage: ctx.host.storage,
+      net: ctx.host.net,
+      ui: ctx.host.ui,
+      settings: ctx.settings,
+    )..load();
+    final qq = QqMusicSource(
+      net: ctx.host.net,
+      storage: ctx.host.storage,
+      authStore: qqAuth,
+      qualityProvider: () =>
+          _readStringSetting(ctx.settings, 'qqQuality', '320'),
+      includeLyricsProvider: () =>
+          _readBoolSetting(ctx.settings, 'qqLyrics', true),
+    );
+
     final radioSource = RadioSource(
       durationSecProvider: () =>
           _readIntSetting(ctx.settings, 'radioDurationSec', 43200),
@@ -111,6 +130,7 @@ class MediaStationPlugin implements RosePlugin {
       media: ctx.host.media,
       netease: netease,
       bilibili: bilibili,
+      qq: qq,
     );
 
     final historyStore = HistoryStore(storage: ctx.host.storage)..load();
@@ -128,6 +148,7 @@ class MediaStationPlugin implements RosePlugin {
       host: ctx.host,
       netease: netease,
       bilibili: bilibili,
+      qq: qq,
       historyStore: historyStore,
       announceModeProvider: () =>
           _readStringSetting(ctx.settings, 'announceMode', AnnounceMode.card),
@@ -136,6 +157,7 @@ class MediaStationPlugin implements RosePlugin {
       host: ctx.host,
       netease: netease,
       bilibili: bilibili,
+      qq: qq,
       requestService: requestService,
       historyStore: historyStore,
       intervalSecProvider: () =>
@@ -157,6 +179,7 @@ class MediaStationPlugin implements RosePlugin {
       favoritesStore: favoritesStore,
       netease: netease,
       bilibili: bilibili,
+      qq: qq,
       requestService: requestService,
       historyStore: historyStore,
       settings: ctx.settings,
@@ -390,6 +413,41 @@ class MediaStationPlugin implements RosePlugin {
         ),
       );
 
+      // 4.5 设置页“QQ 音乐账号”动作命令（登录 / 退出登录）
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'qq_account',
+            title: 'QQ 音乐账号',
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              if (qqAuth.isLoggedIn) {
+                final ok = await ctx.host.ui.confirm(
+                  c.context,
+                  title: '退出 QQ 音乐账号',
+                  message: '退出后将清除本机保存的 QQ 音乐登录凭据。',
+                  confirmLabel: MediaStationL10n.t('退出登录'),
+                  destructive: true,
+                );
+                if (ok) {
+                  await qqAuth.logout();
+                }
+                return;
+              }
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: '登录 QQ 音乐',
+                builder: (BuildContext _) => QqLoginDialog(
+                  authStore: qqAuth,
+                ),
+              );
+            },
+          ),
+        ),
+      );
+
       // 5. 设置页“随机范围”动作命令
       staticCmdRegs.add(
         ctx.slots.add(
@@ -409,6 +467,7 @@ class MediaStationPlugin implements RosePlugin {
                   shuffleController: shuffleController,
                   netease: netease,
                   bilibili: bilibili,
+                  qq: qq,
                 ),
               );
             },
@@ -557,6 +616,7 @@ class MediaStationPlugin implements RosePlugin {
         loopController.dispose();
         shuffleController.dispose();
         biliAuth.dispose();
+        qqAuth.dispose();
         batchService.dispose();
         favoritesStore.flush();
         favoritesStore.dispose();
@@ -573,12 +633,14 @@ class MediaStationPlugin implements RosePlugin {
         ctx: ctx,
         netease: netease,
         bilibili: bilibili,
+        qq: qq,
         linkResolver: linkResolver,
         requestService: requestService,
         batchService: batchService,
         historyStore: historyStore,
         favoritesStore: favoritesStore,
         biliAuth: biliAuth,
+        qqAuth: qqAuth,
         syncManager: syncManager,
       ),
     );
@@ -589,6 +651,7 @@ class MediaStationPlugin implements RosePlugin {
     ctx.listen(ctx.host.i18n.changes, (String code) {
       MediaStationL10n.updateLocale(code);
       biliAuth.syncSettingsDescription();
+      qqAuth.syncSettingsDescription();
       shuffleController.syncRangeDescription();
       syncManager.syncSettingsDescription();
       registerLoopCommand(loopController.enabled);

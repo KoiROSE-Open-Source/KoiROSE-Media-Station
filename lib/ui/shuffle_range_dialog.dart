@@ -9,6 +9,7 @@ import '../services/favorites_store.dart';
 import '../services/shuffle_controller.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_source.dart';
 
 /// 收藏随机范围选择对话框（由 `host.ui.showModal` 承载，见 §5.9、§8）。
 ///
@@ -20,12 +21,14 @@ class ShuffleRangeDialog extends StatefulWidget {
     required this.shuffleController,
     required this.netease,
     required this.bilibili,
+    this.qq,
   });
 
   final FavoritesStore favoritesStore;
   final ShuffleController shuffleController;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
 
   @override
   State<ShuffleRangeDialog> createState() => _ShuffleRangeDialogState();
@@ -75,7 +78,9 @@ class _ShuffleRangeDialogState extends State<ShuffleRangeDialog> {
       final item = fav.toMediaItem();
       final detail = fav.platform == MediaSourceId.bilibili
           ? await widget.bilibili.drillDown(item)
-          : await widget.netease.drillDown(item);
+          : (fav.platform == MediaSourceId.qq && widget.qq != null
+              ? await widget.qq!.drillDown(item)
+              : await widget.netease.drillDown(item));
       final playable =
           detail.tracks.where((MediaItem t) => !t.noCopyright).toList();
       widget.shuffleController.cacheCollectionTracks(fav.key, playable);

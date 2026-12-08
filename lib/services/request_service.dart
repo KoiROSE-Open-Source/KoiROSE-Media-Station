@@ -8,6 +8,7 @@ import '../model/history_entry.dart';
 import '../model/media_item.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/netease/netease_source.dart';
+import '../sources/qq/qq_source.dart';
 import 'history_store.dart';
 
 /// 点播播报方式常量（与设置 `announceMode` 一致）。
@@ -30,6 +31,7 @@ class RequestService extends ChangeNotifier {
     required this.host,
     required this.netease,
     required this.bilibili,
+    this.qq,
     required this.historyStore,
     String Function()? announceModeProvider,
     DateTime Function()? clock,
@@ -40,6 +42,7 @@ class RequestService extends ChangeNotifier {
   final RoseHost host;
   final NeteaseSource netease;
   final BilibiliSource bilibili;
+  final QqMusicSource? qq;
   final HistoryStore historyStore;
   final String Function()? _announceModeProvider;
   final DateTime Function() _clock;
@@ -121,6 +124,8 @@ class RequestService extends ChangeNotifier {
         req = await netease.resolve(item, announce: announce);
       } else if (item.source == MediaSourceId.bilibili) {
         req = await bilibili.resolve(item, announce: announce);
+      } else if (item.source == MediaSourceId.qq && qq != null) {
+        req = await qq!.resolve(item, announce: announce);
       } else if (item.directUrl != null && item.directUrl!.isNotEmpty) {
         req = MediaRequest(
           url: item.directUrl!,

@@ -389,9 +389,11 @@ class _HistoryRow extends StatelessWidget {
         ? MediaStationL10n.t('网易云')
         : (entry.source == MediaSourceId.bilibili
             ? MediaStationL10n.t('哔哩哔哩')
-            : (entry.source == MediaSourceId.radio
-                ? MediaStationL10n.t('电台')
-                : MediaStationL10n.t('直链')));
+            : (entry.source == MediaSourceId.qq
+                ? 'QQ 音乐'
+                : (entry.source == MediaSourceId.radio
+                    ? MediaStationL10n.t('电台')
+                    : MediaStationL10n.t('直链'))));
 
     return Column(
       mainAxisSize: MainAxisSize.min,

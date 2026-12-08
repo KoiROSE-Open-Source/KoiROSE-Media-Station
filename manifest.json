@@ -1,9 +1,9 @@
 {
   "id": "imw.media-station",
   "name": "点歌台",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "api": "^1.0.0",
-  "description": "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。",
+  "description": "接管“点播影音”：网易云、哔哩哔哩与 QQ 音乐搜索、歌单、收藏与批量点播。",
   "author": "铭（原作）· 客户端移植",
   "homepage": "https://github.com/jingming295/IIROSE-MEDIA-WEB",
   "icon": "music_note",
@@ -37,7 +37,17 @@
     "1309510434-1fsutl4dzp.ap-hongkong.tencentscf.com",
     "1309510434-0wsqedndx7.ap-guangzhou.tencentscf.com",
     "listen.moe",
-    "vocaloid.radioca.st"
+    "vocaloid.radioca.st",
+    "u.y.qq.com",
+    "u6.y.qq.com",
+    "c.y.qq.com",
+    "y.qq.com",
+    "y.gtimg.cn",
+    "qpic.y.qq.com",
+    "p.qpic.cn",
+    "ssl.ptlogin2.qq.com",
+    "ssl.ptlogin2.graph.qq.com",
+    "graph.qq.com"
   ],
   "contributes": {
     "pipelines": [
@@ -168,6 +178,35 @@
       "command": "bili_account"
     },
     {
+      "type": "select",
+      "key": "qqQuality",
+      "section": "QQ 音乐",
+      "title": "首选音质",
+      "options": [
+        { "value": "flac", "label": "无损 FLAC" },
+        { "value": "320", "label": "高品质 320k MP3" },
+        { "value": "128", "label": "标准 128k MP3" },
+        { "value": "96", "label": "流畅 96k M4A" }
+      ],
+      "default": "320"
+    },
+    {
+      "type": "toggle",
+      "key": "qqLyrics",
+      "section": "QQ 音乐",
+      "title": "点播附带 LRC 歌词",
+      "default": true
+    },
+    {
+      "type": "action",
+      "key": "qqAccount",
+      "section": "QQ 音乐",
+      "title": "账号",
+      "subtitle": "未登录（会员曲目受限）",
+      "buttonLabel": "登录",
+      "command": "qq_account"
+    },
+    {
       "type": "toggle",
       "key": "loop",
       "section": "自动续播",
@@ -266,7 +305,15 @@
   "locales": {
     "zh_TW": {
       "点歌台": "點歌台",
-      "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。": "接管「點播影音」：網易雲與嗶哩嗶哩搜尋、收藏、批次點播。",
+      "接管“点播影音”：网易云、哔哩哔哩与 QQ 音乐搜索、歌单、收藏与批量点播。": "接管「點播影音」：網易雲、嗶哩嗶哩與 QQ 音樂搜尋、歌單、收藏與批次點播。",
+      "QQ 音乐": "QQ 音樂",
+      "首选音质": "首選音質",
+      "无损 FLAC": "無損 FLAC",
+      "高品质 320k MP3": "高品質 320k MP3",
+      "标准 128k MP3": "標準 128k MP3",
+      "流畅 96k M4A": "流暢 96k M4A",
+      "点播附带 LRC 歌词": "點播附帶 LRC 歌詞",
+      "未登录（会员曲目受限）": "未登入（會員曲目受限）",
       "铭（原作）· 客户端移植": "銘（原作）· 用戶端移植",
       "点播剪贴板里的链接": "點播剪貼簿裡的連結",
       "单曲循环": "單曲循環",
@@ -338,7 +385,15 @@
     },
     "en_US": {
       "点歌台": "Media Station",
-      "接管“点播影音”：网易云与哔哩哔哩搜索、收藏、批量点播。": "Replaces Request Media with NetEase Cloud Music & Bilibili search, favorites, and batch requests.",
+      "接管“点播影音”：网易云、哔哩哔哩与 QQ 音乐搜索、歌单、收藏与批量点播。": "Replaces Request Media with NetEase Cloud Music, Bilibili & QQ Music search, playlists, favorites, and batch requests.",
+      "QQ 音乐": "QQ Music",
+      "首选音质": "Preferred Quality",
+      "无损 FLAC": "Lossless FLAC",
+      "高品质 320k MP3": "High 320k MP3",
+      "标准 128k MP3": "Standard 128k MP3",
+      "流畅 96k M4A": "Low 96k M4A",
+      "点播附带 LRC 歌词": "Include LRC Lyrics",
+      "未登录（会员曲目受限）": "Not signed in (VIP tracks restricted)",
       "铭（原作）· 客户端移植": "Ming (Original) · Client Port",
       "点播剪贴板里的链接": "Request link from clipboard",
       "单曲循环": "Single Repeat",
