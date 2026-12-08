@@ -25,6 +25,7 @@ import 'sources/qq/qq_source.dart';
 import 'sources/radio_source.dart';
 import 'ui/bilibili_login_dialog.dart';
 import 'ui/media_station_dialog.dart';
+import 'ui/netease_login_dialog.dart';
 import 'ui/qq_login_dialog.dart';
 import 'ui/shuffle_range_dialog.dart';
 import 'ui/sync_setup_dialog.dart';
@@ -38,7 +39,7 @@ class MediaStationPlugin implements RosePlugin {
   PluginManifest get manifest => const PluginManifest(
         id: 'imw.media-station',
         name: '点歌台',
-        version: '1.3.0',
+        version: '1.4.2',
         api: '^1.0.0',
       );
 
@@ -69,9 +70,16 @@ class MediaStationPlugin implements RosePlugin {
       ),
     );
 
+    final neteaseAuth = NeteaseAuthStore(
+      storage: ctx.host.storage,
+      ui: ctx.host.ui,
+      settings: ctx.settings,
+    )..load();
+
     final neteaseApi = NeteaseApi(
       net: ctx.host.net,
       crypto: ctx.host.crypto,
+      cookieProvider: neteaseAuth.cookieHeader,
     );
     final netease = NeteaseSource(
       api: neteaseApi,
@@ -377,6 +385,36 @@ class MediaStationPlugin implements RosePlugin {
         ),
       );
 
+      staticCmdRegs.add(
+        ctx.slots.add(
+          Slots.paletteCommands,
+          RoseCommand(
+            id: 'netease_account',
+            title: '网易云音乐账号',
+            icon: RoseIcons.settings,
+            when: (RoseCommandContext _) => false,
+            run: (RoseCommandContext c) async {
+              if (neteaseAuth.isLoggedIn) {
+                final ok = await ctx.host.ui.confirm(
+                  c.context,
+                  title: '退出网易云音乐账号',
+                  message: '退出后将清除本机保存的网易云音乐登录凭据。',
+                  confirmLabel: MediaStationL10n.t('退出登录'),
+                  destructive: true,
+                );
+                if (ok) await neteaseAuth.logout();
+                return;
+              }
+              await ctx.host.ui.showModal<void>(
+                c.context,
+                title: '登录网易云音乐',
+                builder: (BuildContext _) => NeteaseLoginDialog(authStore: neteaseAuth, api: neteaseApi),
+              );
+            },
+          ),
+        ),
+      );
+
       // 4. 设置页“哔哩哔哩账号”动作命令（登录 / 退出登录）
       staticCmdRegs.add(
         ctx.slots.add(
@@ -615,6 +653,7 @@ class MediaStationPlugin implements RosePlugin {
         syncManager.dispose();
         loopController.dispose();
         shuffleController.dispose();
+        neteaseAuth.dispose();
         biliAuth.dispose();
         qqAuth.dispose();
         batchService.dispose();
@@ -639,6 +678,7 @@ class MediaStationPlugin implements RosePlugin {
         batchService: batchService,
         historyStore: historyStore,
         favoritesStore: favoritesStore,
+        neteaseAuth: neteaseAuth,
         biliAuth: biliAuth,
         qqAuth: qqAuth,
         syncManager: syncManager,
@@ -650,6 +690,7 @@ class MediaStationPlugin implements RosePlugin {
     // 语言切换时实时刷新动态设置副标题、命令标题及打开中的界面
     ctx.listen(ctx.host.i18n.changes, (String code) {
       MediaStationL10n.updateLocale(code);
+      neteaseAuth.syncSettingsDescription();
       biliAuth.syncSettingsDescription();
       qqAuth.syncSettingsDescription();
       shuffleController.syncRangeDescription();

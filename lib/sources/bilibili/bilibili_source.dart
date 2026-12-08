@@ -128,11 +128,26 @@ class BilibiliSource implements MediaSource {
 
   @override
   Future<MediaCollectionDetail> drillDown(MediaItem item) async {
+    if (item.kind == MediaItemKind.playlist && item.mediaId.startsWith('fav:')) {
+      return api.favResources(item.mediaId.substring(4), fallbackItem: item);
+    }
     final view = await _fetchViewFor(item);
     if (view.pages.isEmpty) {
       throw BilibiliApiException(MediaStationL10n.t('无法确定有效的分集'));
     }
     return _buildCollectionDetail(view);
+  }
+
+  Future<List<MediaItem>> fetchUserFavFolders({String? mid, String uname = ''}) async {
+    var resolvedMid = (mid ?? '').trim();
+    var resolvedUname = uname.trim();
+    if (resolvedMid.isEmpty) {
+      final nav = await api.nav();
+      if (!nav.isLogin || nav.mid.isEmpty) throw const BilibiliApiException('请先登录哔哩哔哩账号后再拉取收藏夹');
+      resolvedMid = nav.mid;
+      if (resolvedUname.isEmpty) resolvedUname = nav.uname;
+    }
+    return api.favFolders(resolvedMid, uname: resolvedUname);
   }
 
   @override

@@ -13,6 +13,7 @@ import '../services/sync/sync_manager.dart';
 import '../sources/bilibili/bilibili_source.dart';
 import '../sources/bilibili/login.dart';
 import '../sources/link_resolver.dart';
+import '../sources/netease/netease_api.dart';
 import '../sources/netease/netease_source.dart';
 import '../sources/qq/qq_auth.dart';
 import '../sources/qq/qq_source.dart';
@@ -20,6 +21,7 @@ import 'bilibili_login_dialog.dart';
 import 'collection_page.dart';
 import 'favorites_tab.dart';
 import 'link_tab.dart';
+import 'netease_login_dialog.dart';
 import 'qq_login_dialog.dart';
 import 'search_tab.dart';
 
@@ -38,6 +40,7 @@ class MediaStationDialog extends StatefulWidget {
     required this.batchService,
     required this.historyStore,
     required this.favoritesStore,
+    this.neteaseAuth,
     this.biliAuth,
     this.qqAuth,
     this.syncManager,
@@ -52,6 +55,7 @@ class MediaStationDialog extends StatefulWidget {
   final BatchService batchService;
   final HistoryStore historyStore;
   final FavoritesStore favoritesStore;
+  final NeteaseAuthStore? neteaseAuth;
   final BilibiliAuthStore? biliAuth;
   final QqAuthStore? qqAuth;
   final SyncManager? syncManager;
@@ -240,48 +244,27 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
                               ? ListenableBuilder(
                                   listenable: widget.favoritesStore,
                                   builder: (BuildContext context, Widget? _) {
+                                    final neteaseAuth = widget.neteaseAuth;
                                     final biliAuth = widget.biliAuth;
                                     final qqAuth = widget.qqAuth;
-                                    Widget buildWithQq(
-                                      bool biliLoggedIn,
-                                      void Function()? onBili,
-                                    ) {
-                                      if (qqAuth == null) {
-                                        return _buildSearchTab(
-                                          context,
-                                          biliLoggedIn,
-                                          onBili,
-                                          false,
-                                          null,
-                                        );
-                                      }
+                                    Widget buildWithQq(bool neIn, void Function()? onNe, bool biliIn, void Function()? onBili) {
+                                      if (qqAuth == null) return _buildSearchTab(context, neIn, onNe, biliIn, onBili, false, null);
                                       return ListenableBuilder(
                                         listenable: qqAuth,
-                                        builder:
-                                            (BuildContext context, Widget? _) {
-                                          return _buildSearchTab(
-                                            context,
-                                            biliLoggedIn,
-                                            onBili,
-                                            qqAuth.isLoggedIn,
-                                            () => _openQqLogin(context),
-                                          );
-                                        },
+                                        builder: (BuildContext context, Widget? _) => _buildSearchTab(context, neIn, onNe, biliIn, onBili, qqAuth.isLoggedIn, () => _openQqLogin(context)),
                                       );
                                     }
-
-                                    if (biliAuth == null) {
-                                      return buildWithQq(false, null);
+                                    Widget buildWithBili(bool neIn, void Function()? onNe) {
+                                      if (biliAuth == null) return buildWithQq(neIn, onNe, false, null);
+                                      return ListenableBuilder(
+                                        listenable: biliAuth,
+                                        builder: (BuildContext context, Widget? _) => buildWithQq(neIn, onNe, biliAuth.isLoggedIn, () => _openBilibiliLogin(context)),
+                                      );
                                     }
+                                    if (neteaseAuth == null) return buildWithBili(false, null);
                                     return ListenableBuilder(
-                                      listenable: biliAuth,
-                                      builder:
-                                          (BuildContext context, Widget? _) {
-                                        return buildWithQq(
-                                          biliAuth.isLoggedIn,
-                                          () => _openBilibiliLogin(context),
-                                        );
-                                      },
+                                      listenable: neteaseAuth,
+                                      builder: (BuildContext context, Widget? _) => buildWithBili(neteaseAuth.isLoggedIn, () => _openNeteaseLogin(context)),
                                     );
                                   },
                                 )
@@ -317,17 +300,25 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
 
   Widget _buildSearchTab(
     BuildContext context,
+    bool isNeteaseLoggedIn,
+    void Function()? onTapNeteaseLogin,
     bool isBiliLoggedIn,
     void Function()? onTapBiliLogin,
     bool isQqLoggedIn,
     void Function()? onTapQqLogin,
   ) {
+    final neAuth = widget.neteaseAuth;
+    final bAuth = widget.biliAuth;
     return SearchTab(
       key: const Key('media_station_tab_search'),
       controller: _searchController,
       requestService: widget.requestService,
+      isNeteaseLoggedIn: isNeteaseLoggedIn,
+      onTapNeteaseLogin: onTapNeteaseLogin,
+      onLoadMyNeteasePlaylists: neAuth == null ? null : () => _searchController.loadMyNeteasePlaylists(neAuth.userId),
       isBilibiliLoggedIn: isBiliLoggedIn,
       onTapBilibiliLogin: onTapBiliLogin,
+      onLoadMyBiliFavorites: bAuth == null ? null : () => _searchController.loadMyBiliFavorites(mid: bAuth.account?.dedeUserId, uname: bAuth.uname),
       isQqLoggedIn: isQqLoggedIn,
       onTapQqLogin: onTapQqLogin,
       showFavoriteButton: true,
@@ -340,6 +331,16 @@ class _MediaStationDialogState extends State<MediaStationDialog> {
           _tabIndex = 2;
         });
       },
+    );
+  }
+
+  Future<void> _openNeteaseLogin(BuildContext context) async {
+    final auth = widget.neteaseAuth;
+    if (auth == null) return;
+    await widget.ctx.host.ui.showModal<void>(
+      context,
+      title: '登录网易云音乐',
+      builder: (BuildContext _) => NeteaseLoginDialog(authStore: auth, api: widget.netease.api),
     );
   }
 

@@ -107,6 +107,7 @@ class BiliPugvEpisode {
 class BiliNavInfo {
   const BiliNavInfo({
     required this.isLogin,
+    this.mid = '',
     this.uname = '',
     this.face = '',
     this.imgUrl = '',
@@ -114,6 +115,7 @@ class BiliNavInfo {
   });
 
   final bool isLogin;
+  final String mid;
   final String uname;
   final String face;
   final String imgUrl;
@@ -514,6 +516,7 @@ class BilibiliApi {
     final wbiImg = _asMap(data['wbi_img']);
     return BiliNavInfo(
       isLogin: data['isLogin'] == true,
+      mid: (data['mid'] ?? '').toString().trim(),
       uname: (data['uname'] ?? '').toString(),
       face: normalizeHttpsUrl((data['face'] ?? '').toString()),
       imgUrl: (wbiImg?['img_url'] ?? '').toString(),
@@ -529,6 +532,90 @@ class BilibiliApi {
       b3: (data['b_3'] ?? '').toString(),
       b4: (data['b_4'] ?? '').toString(),
     );
+  }
+
+  Future<List<MediaItem>> favFolders(String upMid, {String uname = ''}) async {
+    final uri = Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', <String, String>{'up_mid': upMid.trim()});
+    final data = await _getDataMap(uri);
+    final raw = _asList(data['list']);
+    final items = <MediaItem>[];
+    for (var i = 0; i < raw.length; i++) {
+      final m = _asMap(raw[i]);
+      if (m == null) continue;
+      final id = (m['id'] ?? '').toString().trim();
+      if (id.isEmpty) continue;
+      items.add(MediaItem(
+        source: MediaSourceId.bilibili,
+        kind: MediaItemKind.playlist,
+        mediaId: 'fav:$id',
+        title: (m['title'] ?? '默认收藏夹').toString(),
+        author: uname.isNotEmpty ? uname : 'UID $upMid',
+        coverUrl: normalizeHttpsUrl((m['cover'] ?? '').toString()),
+        websiteUrl: 'https://space.bilibili.com/$upMid/favlist?fid=$id',
+        trackCount: _asInt(m['media_count']) ?? 0,
+      ));
+    }
+    return items;
+  }
+
+  Future<MediaCollectionDetail> favResources(String folderId, {MediaItem? fallbackItem}) async {
+    final tracks = <MediaItem>[];
+    MediaItem? resolvedItem = fallbackItem;
+    for (var pn = 1; pn <= 5; pn++) {
+      final uri = Uri.https('api.bilibili.com', '/x/v3/fav/resource/list', <String, String>{
+        'media_id': folderId, 'pn': '$pn', 'ps': '20', 'platform': 'web',
+      });
+      final data = await _getDataMap(uri);
+      if (pn == 1) {
+        final info = _asMap(data['info']);
+        if (info != null) {
+          final upper = _asMap(info['upper']);
+          final cover = normalizeHttpsUrl((info['cover'] ?? '').toString());
+          resolvedItem = MediaItem(
+            source: MediaSourceId.bilibili,
+            kind: MediaItemKind.playlist,
+            mediaId: 'fav:$folderId',
+            title: (info['title'] ?? fallbackItem?.title ?? '收藏夹').toString(),
+            author: (upper?['name'] ?? fallbackItem?.author ?? '').toString(),
+            coverUrl: cover.isNotEmpty ? cover : (fallbackItem?.coverUrl ?? ''),
+            websiteUrl: fallbackItem?.websiteUrl ?? 'https://www.bilibili.com/medialist/detail/ml$folderId',
+            trackCount: _asInt(info['media_count']) ?? fallbackItem?.trackCount,
+          );
+        }
+      }
+      final medias = _asList(data['medias']);
+      for (var i = 0; i < medias.length; i++) {
+        final m = _asMap(medias[i]);
+        if (m == null) continue;
+        final attr = _asInt(m['attr']) ?? 0;
+        final title = (m['title'] ?? '').toString().trim();
+        if (attr == 9 || title == '已失效视频' || title.isEmpty) continue;
+        final bvid = (m['bvid'] ?? m['bv_id'] ?? '').toString().trim();
+        final aid = _asInt(m['id']);
+        final mediaId = bvid.isNotEmpty ? bvid : (aid != null ? 'av$aid' : '');
+        if (mediaId.isEmpty) continue;
+        final upper = _asMap(m['upper']);
+        tracks.add(MediaItem(
+          source: MediaSourceId.bilibili,
+          kind: MediaItemKind.video,
+          mediaId: mediaId,
+          title: title,
+          author: (upper?['name'] ?? '').toString(),
+          coverUrl: normalizeHttpsUrl((m['cover'] ?? '').toString()),
+          websiteUrl: bvid.isNotEmpty ? 'https://www.bilibili.com/video/$bvid' : 'https://www.bilibili.com/video/av$aid',
+          durationSec: _asInt(m['duration']),
+          aid: aid,
+          isVideo: true,
+        ));
+      }
+      if (data['has_more'] != true || medias.isEmpty) break;
+    }
+    final header = resolvedItem ?? MediaItem(
+      source: MediaSourceId.bilibili, kind: MediaItemKind.playlist, mediaId: 'fav:$folderId',
+      title: '哔哩哔哩收藏夹', author: '', coverUrl: '',
+      websiteUrl: 'https://www.bilibili.com/medialist/detail/ml$folderId', trackCount: tracks.length,
+    );
+    return MediaCollectionDetail(item: header, tracks: tracks);
   }
 
   Future<WbiKeys?> _fetchWbiKeys() async {

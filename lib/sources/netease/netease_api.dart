@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:rose_ext/rose_ext.dart';
 
 import '../../l10n.dart';
 import '../../model/media_item.dart';
+import '../bilibili/login.dart';
 import 'weapi.dart';
 
 /// 网易云接口异常（风控、超时或接口返回错误码）。
@@ -47,15 +49,41 @@ class NeteaseMvDetail {
 }
 
 /// 网易云音乐直连接口客户端（不走代理，不带 Cookie，见 07-media-station.md 第 4.1 节）。
+class NeteaseQrCheckResult {
+  const NeteaseQrCheckResult({
+    required this.code,
+    this.message = '',
+    this.nickname = '',
+    this.headers = const <String, String>{},
+  });
+  final int code;
+  final String message;
+  final String nickname;
+  final Map<String, String> headers;
+}
+
+class NeteaseAccountInfo {
+  const NeteaseAccountInfo({
+    this.userId = '',
+    this.nickname = '',
+    this.avatarUrl = '',
+  });
+  final String userId;
+  final String nickname;
+  final String avatarUrl;
+}
+
 class NeteaseApi {
   NeteaseApi({
     required this.net,
     required this.crypto,
+    String? Function()? cookieProvider,
     this.timeout = const Duration(seconds: 5),
-  });
+  }) : _cookieProvider = cookieProvider;
 
   final NetHost net;
   final CryptoHost crypto;
+  final String? Function()? _cookieProvider;
   final Duration timeout;
 
   static const int typeSong = 1;
@@ -372,6 +400,90 @@ class NeteaseApi {
     );
   }
 
+  Future<String> createQrKey() async {
+    final data = await _postWeapi(
+      Uri.parse('https://music.163.com/weapi/login/qrcode/unikey'),
+      const <String, Object?>{'type': 1, 'csrf_token': ''},
+    );
+    final key = (data['unikey'] ?? '').toString().trim();
+    if (key.isEmpty) throw const NeteaseApiException('获取网易云登录二维码失败');
+    return key;
+  }
+
+  Future<NeteaseQrCheckResult> checkQrStatus(String unikey) async {
+    final encrypted = await NeteaseWeapi.encrypt(
+      <String, Object?>{'key': unikey, 'type': 1, 'csrf_token': ''},
+      crypto,
+    );
+    final body = NeteaseWeapi.encodeFormBody(encrypted);
+    final resp = await net.post(
+      Uri.parse('https://music.163.com/weapi/login/qrcode/client/login'),
+      headers: _buildHeaders(isForm: true, includeCookie: false),
+      body: body,
+      type: NetResponseType.text,
+      timeout: const Duration(seconds: 10),
+    );
+    Map<String, Object?>? map;
+    if (resp.text.trim().isNotEmpty) {
+      try { map = _asMap(jsonDecode(resp.text)); } catch (_) {}
+    }
+    return NeteaseQrCheckResult(
+      code: _asInt(map?['code']) ?? -1,
+      message: (map?['message'] ?? map?['msg'] ?? '').toString().trim(),
+      nickname: (map?['nickname'] ?? '').toString().trim(),
+      headers: resp.headers,
+    );
+  }
+
+  Future<NeteaseAccountInfo> accountInfo() async {
+    final data = await _postWeapi(
+      Uri.parse('https://music.163.com/weapi/nuser/account/get'),
+      const <String, Object?>{'csrf_token': ''},
+    );
+    final profile = _asMap(data['profile']);
+    final account = _asMap(data['account']);
+    final uid = (profile?['userId'] ?? account?['id'] ?? '').toString().trim();
+    return NeteaseAccountInfo(
+      userId: uid,
+      nickname: (profile?['nickname'] ?? '').toString().trim(),
+      avatarUrl: normalizeHttpsUrl((profile?['avatarUrl'] ?? '').toString()),
+    );
+  }
+
+  Future<List<MediaItem>> userPlaylists(String uid, {int limit = 100}) async {
+    final safeUid = int.tryParse(uid.trim()) ?? uid.trim();
+    final data = await _postWeapi(
+      Uri.parse('https://music.163.com/weapi/user/playlist'),
+      <String, Object?>{
+        'uid': safeUid,
+        'limit': limit,
+        'offset': 0,
+        'includeVideo': true,
+        'csrf_token': '',
+      },
+    );
+    final raw = _asList(data['playlist']);
+    final items = <MediaItem>[];
+    for (var i = 0; i < raw.length; i++) {
+      final m = _asMap(raw[i]);
+      if (m == null) continue;
+      final id = (m['id'] ?? '').toString();
+      if (id.isEmpty) continue;
+      final creator = _asMap(m['creator']);
+      items.add(MediaItem(
+        source: MediaSourceId.netease,
+        kind: MediaItemKind.playlist,
+        mediaId: id,
+        title: (m['name'] ?? '').toString(),
+        author: (creator?['nickname'] ?? '').toString(),
+        coverUrl: normalizeHttpsUrl((m['coverImgUrl'] ?? '').toString()),
+        websiteUrl: 'https://music.163.com/#/playlist?id=$id',
+        trackCount: _asInt(m['trackCount']),
+      ));
+    }
+    return items;
+  }
+
   /// 将 `/api/song/detail` 或歌单/专辑内单曲 JSON 映射为 [MediaItem]。
   static MediaItem mapSongDetail(Map<String, Object?> song) {
     final id = (song['id'] ?? '').toString();
@@ -423,37 +535,38 @@ class NeteaseApi {
     );
   }
 
+  Map<String, String> _buildHeaders({bool isForm = false, bool includeCookie = true}) {
+    final headers = <String, String>{
+      'Referer': _baseHeaders['Referer']!,
+      'User-Agent': _baseHeaders['User-Agent']!,
+    };
+    if (isForm) headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    final baseCookie = 'os=pc; appver=3.0.18.203152';
+    if (includeCookie) {
+      final cookie = _cookieProvider != null ? _cookieProvider() : null;
+      if (cookie != null && cookie.trim().isNotEmpty) {
+        headers['Cookie'] = cookie.contains('appver=') ? cookie.trim() : '$baseCookie; ${cookie.trim()}';
+      } else {
+        headers['Cookie'] = baseCookie;
+      }
+    } else {
+      headers['Cookie'] = baseCookie;
+    }
+    return headers;
+  }
+
   Future<Map<String, Object?>> _getJson(Uri uri) {
     return _withTimeoutRetry(() async {
-      final resp = await net.get(
-        uri,
-        headers: _baseHeaders,
-        type: NetResponseType.text,
-        timeout: timeout,
-      );
+      final resp = await net.get(uri, headers: _buildHeaders(), type: NetResponseType.text, timeout: timeout);
       return _decodeAndCheck(resp);
     });
   }
 
-  Future<Map<String, Object?>> _postWeapi(
-    Uri uri,
-    Map<String, Object?> payload,
-  ) async {
+  Future<Map<String, Object?>> _postWeapi(Uri uri, Map<String, Object?> payload) async {
     final encrypted = await NeteaseWeapi.encrypt(payload, crypto);
     final body = NeteaseWeapi.encodeFormBody(encrypted);
-    final headers = <String, String>{
-      'Referer': _baseHeaders['Referer']!,
-      'User-Agent': _baseHeaders['User-Agent']!,
-      'Content-Type': 'application/x-www-form-urlencoded',
-    };
     return _withTimeoutRetry(() async {
-      final resp = await net.post(
-        uri,
-        headers: headers,
-        body: body,
-        type: NetResponseType.text,
-        timeout: timeout,
-      );
+      final resp = await net.post(uri, headers: _buildHeaders(isForm: true), body: body, type: NetResponseType.text, timeout: timeout);
       return _decodeAndCheck(resp);
     });
   }
@@ -541,4 +654,191 @@ class NeteaseApi {
     if (raw is String) return int.tryParse(raw);
     return null;
   }
+}
+
+abstract final class NeteaseQrPollStatus {
+  static const String waiting = 'waiting';
+  static const String scanned = 'scanned';
+  static const String expired = 'expired';
+  static const String success = 'success';
+}
+
+class NeteaseAccount {
+  const NeteaseAccount({
+    this.token = '',
+    this.csrf = '',
+    this.rawHeader = '',
+    this.userId = '',
+    this.nickname = '',
+    this.avatarUrl = '',
+  });
+  final String token;
+  final String csrf;
+  final String rawHeader;
+  final String userId;
+  final String nickname;
+  final String avatarUrl;
+
+  bool get isLoggedIn => token.isNotEmpty;
+
+  String toSessionHeader() {
+    if (!isLoggedIn) return '';
+    if (rawHeader.isNotEmpty) {
+      return rawHeader.contains('os=') ? rawHeader : '$rawHeader; os=pc';
+    }
+    final parts = <String>['MUSIC_U=$token', 'os=pc'];
+    if (csrf.isNotEmpty) parts.add('__csrf=$csrf');
+    return parts.join('; ');
+  }
+
+  NeteaseAccount copyWith({
+    String? token, String? csrf, String? rawHeader,
+    String? userId, String? nickname, String? avatarUrl,
+  }) => NeteaseAccount(
+    token: token ?? this.token,
+    csrf: csrf ?? this.csrf,
+    rawHeader: rawHeader ?? this.rawHeader,
+    userId: userId ?? this.userId,
+    nickname: nickname ?? this.nickname,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+  );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'token': token, 'csrf': csrf, 'rawHeader': rawHeader,
+    'userId': userId, 'nickname': nickname, 'avatarUrl': avatarUrl,
+  };
+
+  static NeteaseAccount fromJson(Map<String, Object?> json) => NeteaseAccount(
+    token: (json['token'] ?? '').toString(),
+    csrf: (json['csrf'] ?? '').toString(),
+    rawHeader: (json['rawHeader'] ?? '').toString(),
+    userId: (json['userId'] ?? '').toString(),
+    nickname: (json['nickname'] ?? '').toString(),
+    avatarUrl: (json['avatarUrl'] ?? '').toString(),
+  );
+}
+
+class NeteaseQrGenerateResult {
+  const NeteaseQrGenerateResult({required this.unikey, required this.qrUrl});
+  final String unikey;
+  final String qrUrl;
+}
+
+class NeteaseQrPollOutcome {
+  const NeteaseQrPollOutcome({required this.status, required this.message, this.account});
+  final String status;
+  final String message;
+  final NeteaseAccount? account;
+}
+
+class NeteaseAuthStore extends ChangeNotifier {
+  NeteaseAuthStore({required this.storage, required this.ui, this.settings});
+  static const String accountStorageKey = 'netease.account';
+  final StorageHost storage;
+  final UiHost ui;
+  final RoseSettings? settings;
+  NeteaseAccount? _account;
+  bool _disposed = false;
+
+  NeteaseAccount? get account => _account;
+  bool get isLoggedIn => _account != null && _account!.isLoggedIn;
+  String get nickname => _account?.nickname ?? '';
+  String get userId => _account?.userId ?? '';
+
+  void load() {
+    final raw = storage.get<Object?>(accountStorageKey);
+    if (raw is Map) {
+      final map = <String, Object?>{};
+      raw.forEach((Object? k, Object? v) { if (k != null) map[k.toString()] = v; });
+      final parsed = NeteaseAccount.fromJson(map);
+      if (parsed.isLoggedIn) _account = parsed;
+    }
+    syncSettingsDescription();
+  }
+
+  String? cookieHeader() {
+    if (_account == null || !_account!.isLoggedIn) return null;
+    final h = _account!.toSessionHeader();
+    return h.isEmpty ? null : h;
+  }
+
+  Future<NeteaseQrGenerateResult> generateQr(NeteaseApi api) async {
+    final unikey = await api.createQrKey();
+    return NeteaseQrGenerateResult(unikey: unikey, qrUrl: 'https://music.163.com/login?codekey=$unikey');
+  }
+
+  Future<NeteaseQrPollOutcome> pollQr(String unikey, {required NeteaseApi api}) async {
+    final resp = await api.checkQrStatus(unikey);
+    if (resp.code == 801) return const NeteaseQrPollOutcome(status: NeteaseQrPollStatus.waiting, message: '请使用网易云音乐 App 扫码登录');
+    if (resp.code == 802) {
+      final nick = resp.nickname.isNotEmpty ? '（${resp.nickname}）' : '';
+      return NeteaseQrPollOutcome(status: NeteaseQrPollStatus.scanned, message: '已扫码$nick，请在手机端确认登录');
+    }
+    if (resp.code == 800) return const NeteaseQrPollOutcome(status: NeteaseQrPollStatus.expired, message: '二维码已过期，正在刷新…');
+    if (resp.code == 803) {
+      final pairs = BilibiliAuthStore.parseSetCookieHeader(resp.headers);
+      final token = pairs['MUSIC_U'] ?? '';
+      if (token.isEmpty) throw const NeteaseApiException('未获取到网易云登录会话');
+      final parts = <String>[];
+      pairs.forEach((String k, String v) { if (v.isNotEmpty) parts.add('$k=$v'); });
+      final saved = await _finalizeLogin(token: token, csrf: pairs['__csrf'] ?? '', rawHeader: parts.join('; '), api: api);
+      return NeteaseQrPollOutcome(status: NeteaseQrPollStatus.success, message: '登录成功', account: saved);
+    }
+    throw NeteaseApiException(resp.message.isNotEmpty ? resp.message : '扫码登录失败（${resp.code}）', code: resp.code);
+  }
+
+  Future<NeteaseAccount> loginWithCookieString(String raw, {required NeteaseApi api}) async {
+    final parsed = BilibiliAuthStore.parseCookieString(raw);
+    final token = parsed['MUSIC_U'] ?? '';
+    if (token.isEmpty) throw const FormatException('Cookie 中缺少 MUSIC_U');
+    return _finalizeLogin(token: token, csrf: parsed['__csrf'] ?? '', rawHeader: raw.trim(), api: api, verify: true);
+  }
+
+  Future<void> logout() async {
+    _account = null;
+    await storage.remove(accountStorageKey);
+    syncSettingsDescription();
+    _notify();
+    ui.toast('已退出网易云音乐账号');
+  }
+
+  Future<NeteaseAccount> _finalizeLogin({
+    required String token, required String csrf, required String rawHeader,
+    required NeteaseApi api, bool verify = false,
+  }) async {
+    final prev = _account;
+    _account = NeteaseAccount(token: token, csrf: csrf, rawHeader: rawHeader);
+    String userId = '', nickname = '', avatarUrl = '';
+    try {
+      final info = await api.accountInfo();
+      if (verify && info.userId.isEmpty) {
+        _account = prev;
+        throw const FormatException('Cookie 无效或已过期，请重新复制');
+      }
+      userId = info.userId; nickname = info.nickname; avatarUrl = info.avatarUrl;
+    } catch (e) {
+      if (verify) { _account = prev; rethrow; }
+    }
+    final saved = _account!.copyWith(userId: userId, nickname: nickname, avatarUrl: avatarUrl);
+    _account = saved;
+    await storage.set(accountStorageKey, saved.toJson());
+    syncSettingsDescription();
+    _notify();
+    final label = nickname.isNotEmpty ? nickname : userId;
+    ui.toast('网易云音乐登录成功${label.isNotEmpty ? "：$label" : ""}');
+    return saved;
+  }
+
+  void syncSettingsDescription() {
+    if (settings == null) return;
+    if (isLoggedIn) {
+      final name = nickname.isNotEmpty ? nickname : (userId.isNotEmpty ? 'UID $userId' : '已登录');
+      settings!.describe('neteaseAccount', subtitle: '已登录：$name', buttonLabel: '退出登录');
+    } else {
+      settings!.describe('neteaseAccount', subtitle: '未登录（登录后可拉取个人歌单）', buttonLabel: '登录');
+    }
+  }
+
+  void _notify() { if (!_disposed) notifyListeners(); }
+  @override void dispose() { _disposed = true; super.dispose(); }
 }

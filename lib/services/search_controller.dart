@@ -203,6 +203,56 @@ class MediaSearchController extends ChangeNotifier {
     }
   }
 
+  Future<void> loadMyNeteasePlaylists(String uid) async {
+    final reqSeq = ++_seq;
+    _source = MediaSourceId.netease;
+    _kind = MediaItemKind.playlist;
+    _hasSearched = true;
+    _loading = true;
+    _error = null;
+    _resetResults();
+    notifyListeners();
+    try {
+      var targetUid = uid.trim();
+      if (targetUid.isEmpty) {
+        final info = await netease.api.accountInfo();
+        targetUid = info.userId.trim();
+      }
+      if (targetUid.isEmpty) {
+        throw Exception('未获取到网易云账号 UID，请重新登录');
+      }
+      final items = await netease.fetchUserPlaylists(targetUid);
+      if (reqSeq != _seq) return;
+      _buffer.addAll(items);
+      _totalCount = items.length;
+      _loadedBatch = 1;
+      _hasMoreBatches = false;
+      _page = 1;
+      _loading = false;
+      notifyListeners();
+    } catch (e) {
+      if (reqSeq != _seq) return;
+      _loading = false;
+      _error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMyBiliFavorites({String? mid, String uname = ''}) async {
+    final reqSeq = ++_seq;
+    _source = MediaSourceId.bilibili;
+    _kind = MediaItemKind.video;
+    _hasSearched = true; _loading = true; _error = null; _resetResults(); notifyListeners();
+    try {
+      final items = await bilibili.fetchUserFavFolders(mid: mid, uname: uname);
+      if (reqSeq != _seq) return;
+      _buffer.addAll(items); _totalCount = items.length; _loadedBatch = 1; _hasMoreBatches = false; _page = 1; _loading = false; notifyListeners();
+    } catch (e) {
+      if (reqSeq != _seq) return;
+      _loading = false; _error = e.toString(); notifyListeners();
+    }
+  }
+
   Future<MediaSearchPage> _fetchBatch(String kw, {required int batch}) {
     if (_source == MediaSourceId.bilibili) {
       return bilibili.search(kw, kind: _kind, batch: batch);

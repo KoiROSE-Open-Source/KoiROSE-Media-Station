@@ -152,6 +152,10 @@ class NeteaseSource implements MediaSource {
     return api.songDetails(ids);
   }
 
+  Future<List<MediaItem>> fetchUserPlaylists(String uid) {
+    return api.userPlaylists(uid);
+  }
+
   @override
   Future<MediaRequest> resolve(
     MediaItem item, {

@@ -17,8 +17,12 @@ class SearchTab extends StatefulWidget {
     required this.requestService,
     required this.onItemPrimaryTap,
     required this.onDetectLink,
+    this.isNeteaseLoggedIn = false,
+    this.onTapNeteaseLogin,
+    this.onLoadMyNeteasePlaylists,
     this.isBilibiliLoggedIn = false,
     this.onTapBilibiliLogin,
+    this.onLoadMyBiliFavorites,
     this.isQqLoggedIn = false,
     this.onTapQqLogin,
     this.showFavoriteButton = false,
@@ -30,8 +34,12 @@ class SearchTab extends StatefulWidget {
   final RequestService requestService;
   final void Function(MediaItem item) onItemPrimaryTap;
   final void Function(String linkText) onDetectLink;
+  final bool isNeteaseLoggedIn;
+  final void Function()? onTapNeteaseLogin;
+  final void Function()? onLoadMyNeteasePlaylists;
   final bool isBilibiliLoggedIn;
   final void Function()? onTapBilibiliLogin;
+  final void Function()? onLoadMyBiliFavorites;
   final bool isQqLoggedIn;
   final void Function()? onTapQqLogin;
   final bool showFavoriteButton;
@@ -87,6 +95,7 @@ class _SearchTabState extends State<SearchTab> {
       listenable: widget.controller,
       builder: (BuildContext context, Widget? _) {
         final ctrl = widget.controller;
+        final isNetease = ctrl.source == MediaSourceId.netease;
         final isBili = ctrl.source == MediaSourceId.bilibili;
         final isQq = ctrl.source == MediaSourceId.qq;
         return Column(
@@ -107,27 +116,42 @@ class _SearchTabState extends State<SearchTab> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    _SourceSegment(
-                      source: ctrl.source,
-                      onChanged: (String s) {
-                        ctrl.setSource(s);
-                      },
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  _SourceSegment(
+                    source: ctrl.source,
+                    onChanged: (String s) {
+                      ctrl.setSource(s);
+                    },
+                  ),
+                  if (isNetease &&
+                      widget.isNeteaseLoggedIn &&
+                      widget.onLoadMyNeteasePlaylists != null)
+                    FilledButton.tonal(
+                      onPressed: ctrl.loading
+                          ? null
+                          : widget.onLoadMyNeteasePlaylists,
+                      child: const Text('我的歌单'),
                     ),
-                    const SizedBox(width: 10),
-                    ..._buildTypeChips(ctrl),
-                    if (isQq && widget.isQqLoggedIn) ...<Widget>[
-                      const SizedBox(width: 6),
-                      OutlinedButton(
-                        onPressed: ctrl.loading ? null : ctrl.loadMyQqPlaylists,
-                        child: const Text('我的歌单'),
-                      ),
-                    ],
-                  ],
-                ),
+                  if (isBili &&
+                      widget.isBilibiliLoggedIn &&
+                      widget.onLoadMyBiliFavorites != null)
+                    FilledButton.tonal(
+                      onPressed: ctrl.loading
+                          ? null
+                          : widget.onLoadMyBiliFavorites,
+                      child: const Text('我的收藏'),
+                    ),
+                  if (isQq && widget.isQqLoggedIn)
+                    FilledButton.tonal(
+                      onPressed: ctrl.loading ? null : ctrl.loadMyQqPlaylists,
+                      child: const Text('我的歌单'),
+                    ),
+                  ..._buildTypeChips(ctrl),
+                ],
               ),
             ),
             Expanded(
@@ -136,6 +160,8 @@ class _SearchTabState extends State<SearchTab> {
                 child: _buildBody(colors, ctrl),
               ),
             ),
+            if (isNetease && !widget.isNeteaseLoggedIn && widget.onTapNeteaseLogin != null)
+              _buildNeteaseUnloggedHint(colors),
             if (isBili && !widget.isBilibiliLoggedIn)
               _buildUnloggedHint(colors),
             if (isQq && !widget.isQqLoggedIn)
@@ -248,6 +274,24 @@ class _SearchTabState extends State<SearchTab> {
             },
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildNeteaseUnloggedHint(RoseColors colors) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: colors.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(children: <Widget>[
+            Icon(RoseIcons.info, size: 16, color: colors.onTertiaryContainer),
+            const SizedBox(width: 8),
+            Expanded(child: Text('未登录网易云音乐，登录后可直接拉取个人与收藏歌单。', style: TextStyle(fontSize: 12, color: colors.onTertiaryContainer))),
+            TextButton(onPressed: widget.onTapNeteaseLogin, child: Text(MediaStationL10n.t('去登录'))),
+          ]),
+        ),
       ),
     );
   }
